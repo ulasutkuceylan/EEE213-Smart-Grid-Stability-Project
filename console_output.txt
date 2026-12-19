@@ -1,0 +1,260 @@
+{
+  "numerical": {
+    "inputs": {
+      "source_voltage_pu": 1.0,
+      "line_reactance_pu": 0.4,
+      "net_active_power_pu": -0.8,
+      "net_reactive_power_pu": -0.3,
+      "initial_angle_rad": 0.0,
+      "initial_voltage_pu": 1.0,
+      "tolerance_pu": 1e-10,
+      "iteration_limit_count": 100
+    },
+    "solvers": {
+      "Newton\u2013Raphson": {
+        "voltage_pu": 0.739007765357282,
+        "angle_rad": -0.44783277343555483,
+        "angle_deg": -25.6589278454957,
+        "iterations_count": 6,
+        "residual_pu": 9.992007221626409e-16,
+        "voltage_check_abs_pu": 1.4432899320127035e-15,
+        "angle_check_abs_rad": 1.5543122344752192e-15
+      },
+      "Broyden": {
+        "voltage_pu": 0.7390077653617017,
+        "angle_rad": -0.44783277343138156,
+        "angle_deg": -25.65892784525659,
+        "iterations_count": 9,
+        "residual_pu": 3.033406859032084e-12,
+        "voltage_check_abs_pu": 4.421130128662298e-12,
+        "angle_check_abs_rad": 4.174827150649207e-12
+      }
+    },
+    "independent_check": {
+      "voltage_pu": 0.7390077653572805,
+      "angle_rad": -0.4478327734355564,
+      "angle_deg": -25.65892784549579,
+      "residual_pu": 1.1102230246251565e-16
+    },
+    "residual_history_pu": {
+      "Newton\u2013Raphson": [
+        0.8,
+        0.14768208021863016,
+        0.02706507520403273,
+        0.0028669829434884164,
+        4.782393892432957e-05,
+        1.303219832049507e-08,
+        9.992007221626409e-16
+      ],
+      "Broyden": [
+        0.8,
+        0.14768208021863016,
+        0.06460671358650216,
+        0.014416866909434944,
+        0.003217314844070396,
+        0.00016645628940037405,
+        9.241710204888065e-07,
+        9.471662509863421e-08,
+        1.989067383023624e-08,
+        3.033406859032084e-12
+      ]
+    }
+  },
+  "machine_learning": {
+    "data": {
+      "raw_rows_count": 10000,
+      "raw_columns_count": 14,
+      "duplicate_rows_count": 0,
+      "removed_feature_duplicates_count": 0,
+      "missing_cells_count": 0,
+      "feature_count": 11,
+      "features": [
+        "tau1",
+        "tau2",
+        "tau3",
+        "tau4",
+        "p2",
+        "p3",
+        "p4",
+        "g1",
+        "g2",
+        "g3",
+        "g4"
+      ],
+      "train_count": 8000,
+      "test_count": 2000,
+      "near_boundary_count": 273,
+      "near_boundary_threshold_s^-1": 0.01,
+      "seed_dimensionless": 42,
+      "folds_count": 5,
+      "sha256": "7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83"
+    },
+    "baseline_reference_only": {
+      "MAE_s^-1": 0.031507112430801024,
+      "RMSE_s^-1": 0.03730238636432276,
+      "R2_dimensionless": -3.892426035534413e-05,
+      "train_MAE_s^-1": 0.031222144328836562,
+      "near_boundary_MAE_s^-1": 0.01528334474443676,
+      "balanced_accuracy_dimensionless": 0.5,
+      "false_stable_count": 0,
+      "unstable_recall_dimensionless": 1.0
+    },
+    "models": {
+      "Kernel Ridge Regression": {
+        "MAE_s^-1": 0.004775098107078622,
+        "RMSE_s^-1": 0.007421233319045142,
+        "R2_dimensionless": 0.9604181723253423,
+        "train_MAE_s^-1": 0.0031303825011615868,
+        "near_boundary_MAE_s^-1": 0.0033294912678876252,
+        "balanced_accuracy_dimensionless": 0.9715573529157069,
+        "false_stable_count": 25,
+        "unstable_recall_dimensionless": 0.9804075235109718,
+        "CV_MAE_s^-1": 0.004937125078214144,
+        "CV_MAE_std_s^-1": 5.174562393832937e-05,
+        "best_parameters": {
+          "regressor__kernelridge__alpha": 0.1,
+          "regressor__kernelridge__gamma": 0.1
+        },
+        "candidate_count": 4,
+        "generalization_gap_s^-1": 0.0016447156059170354,
+        "baseline_improvement_percent": 84.84438039961245
+      },
+      "Extra Trees Regression": {
+        "MAE_s^-1": 0.008024903073275951,
+        "RMSE_s^-1": 0.01063680603573803,
+        "R2_dimensionless": 0.9186858452502012,
+        "train_MAE_s^-1": 4.2392320121848965e-14,
+        "near_boundary_MAE_s^-1": 0.00606078674469709,
+        "balanced_accuracy_dimensionless": 0.9384276658757512,
+        "false_stable_count": 32,
+        "unstable_recall_dimensionless": 0.9749216300940439,
+        "CV_MAE_s^-1": 0.00831824371906157,
+        "CV_MAE_std_s^-1": 0.00017699200269458777,
+        "best_parameters": {
+          "max_features": 1.0,
+          "min_samples_leaf": 1
+        },
+        "candidate_count": 4,
+        "generalization_gap_s^-1": 0.008024903073233558,
+        "baseline_improvement_percent": 74.52986816579583
+      },
+      "Multilayer Perceptron": {
+        "MAE_s^-1": 0.004711503854196819,
+        "RMSE_s^-1": 0.0069887208809557505,
+        "R2_dimensionless": 0.9648974179070637,
+        "train_MAE_s^-1": 0.002883796341018441,
+        "near_boundary_MAE_s^-1": 0.0037225444098790074,
+        "balanced_accuracy_dimensionless": 0.9758871819740558,
+        "false_stable_count": 21,
+        "unstable_recall_dimensionless": 0.9835423197492164,
+        "CV_MAE_s^-1": 0.004934075507765991,
+        "CV_MAE_std_s^-1": 5.389967635273086e-05,
+        "best_parameters": {
+          "regressor__mlpregressor__alpha": 0.0001,
+          "regressor__mlpregressor__hidden_layer_sizes": [
+            128,
+            64
+          ]
+        },
+        "candidate_count": 4,
+        "generalization_gap_s^-1": 0.0018277075131783779,
+        "baseline_improvement_percent": 85.04622134273751
+      }
+    },
+    "selected_by_CV_MAE": "Multilayer Perceptron",
+    "lowest_test_MAE": "Multilayer Perceptron",
+    "permutation_importance_s^-1": {
+      "tau4": 0.011454138133814452,
+      "tau3": 0.011173142058658225,
+      "tau1": 0.011097373847797288,
+      "tau2": 0.010570233339574126,
+      "g3": 0.010203716993167456,
+      "g2": 0.01018794345584149,
+      "g1": 0.010178732067856208,
+      "g4": 0.010103544474879336,
+      "p2": 6.729812244078148e-05,
+      "p3": 3.221158056332385e-05,
+      "p4": -4.5323379246836605e-05
+    },
+    "eda": {
+      "tau1": {
+        "min": 0.500793021360319,
+        "max": 9.99946946943287,
+        "mean": 5.249999930614223,
+        "correlation_with_stab": 0.27576076164054936
+      },
+      "tau2": {
+        "min": 0.500141360493773,
+        "max": 9.99983655621537,
+        "mean": 5.250001022042508,
+        "correlation_with_stab": 0.29097539753408475
+      },
+      "tau3": {
+        "min": 0.500788152733829,
+        "max": 9.99945000849598,
+        "mean": 5.250003524154421,
+        "correlation_with_stab": 0.28069955389927853
+      },
+      "tau4": {
+        "min": 0.500472961226082,
+        "max": 9.99944329731088,
+        "mean": 5.249997064361236,
+        "correlation_with_stab": 0.27857595074677727
+      },
+      "p2": {
+        "min": -1.99989095591106,
+        "max": -0.500108275885764,
+        "mean": -1.2500004574399335,
+        "correlation_with_stab": 0.006255363027116307
+      },
+      "p3": {
+        "min": -1.99994466917731,
+        "max": -0.50007225154374,
+        "mean": -1.249999744447181,
+        "correlation_with_stab": -0.0033209536102817416
+      },
+      "p4": {
+        "min": -1.99992633173043,
+        "max": -0.500024528740323,
+        "mean": -1.249999756049055,
+        "correlation_with_stab": -0.020786000612217505
+      },
+      "g1": {
+        "min": 0.0500093036111293,
+        "max": 0.999937073063054,
+        "mean": 0.5249997888492076,
+        "correlation_with_stab": 0.28277411469590397
+      },
+      "g2": {
+        "min": 0.0500531010350864,
+        "max": 0.999944294487435,
+        "mean": 0.5250002583737642,
+        "correlation_with_stab": 0.2936009750965247
+      },
+      "g3": {
+        "min": 0.0500536923673214,
+        "max": 0.999981832400081,
+        "mean": 0.5250003398008583,
+        "correlation_with_stab": 0.30823531485618744
+      },
+      "g4": {
+        "min": 0.0500284939589759,
+        "max": 0.999930047985306,
+        "mean": 0.5250000906280402,
+        "correlation_with_stab": 0.2792142659235025
+      },
+      "stab": {
+        "min": -0.0807598924160244,
+        "max": 0.109403206284885,
+        "mean": 0.015730900002765946,
+        "correlation_with_stab": 1.0
+      }
+    }
+  },
+  "software": {
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.17.0"
+  }
+}

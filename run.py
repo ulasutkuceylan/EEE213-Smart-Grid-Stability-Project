@@ -1,0 +1,224 @@
+"""Reproduce the numerical study and the ML experiment; generates the public site."""
+import argparse, hashlib, io, json, math, urllib.request, zipfile
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from scipy.optimize import brentq
+from sklearn.model_selection import train_test_split, KFold, GridSearchCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.kernel_ridge import KernelRidge
+from sklearn.ensemble import ExtraTreesRegressor
+from sklearn.neural_network import MLPRegressor
+from sklearn.dummy import DummyRegressor
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, balanced_accuracy_score, confusion_matrix
+from sklearn.inspection import permutation_importance
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from threadpoolctl import threadpool_limits
+import sklearn, scipy, contextlib, sys
+
+ROOT=Path(__file__).resolve().parent
+DATA=ROOT/'data'/'Data_for_UCI_named.csv'; DOCS=ROOT/'figures'
+URL='https://archive.ics.uci.edu/static/public/471/electrical+grid+stability+simulated+data.zip'
+SEED=42
+
+def numerical():
+    E,X,P,Q=1.,.4,-.8,-.3
+    tol=1e-10; x0=np.array([0.,1.]); limit=100
+    def f(x):
+        d,v=x
+        return np.array([E*v*np.sin(d)/X-P,(v*v-E*v*np.cos(d))/X-Q])
+    def jac(x):
+        d,v=x
+        return np.array([[E*v*np.cos(d)/X,E*np.sin(d)/X],[E*v*np.sin(d)/X,(2*v-E*np.cos(d))/X]])
+    out={}; histories={}
+    for name in ['Newton–Raphson','Broyden']:
+        x=x0.copy(); B=jac(x); hist=[float(np.linalg.norm(f(x),np.inf))]
+        for _ in range(limit):
+            if hist[-1]<=tol: break
+            J=jac(x) if name=='Newton–Raphson' else B
+            s=np.linalg.solve(J,-f(x)); y=f(x+s)-f(x)
+            if name=='Broyden': B=B+np.outer(y-B@s,s)/(s@s)
+            x=x+s; hist.append(float(np.linalg.norm(f(x),np.inf)))
+        assert hist[-1]<=tol, name
+        out[name]={'voltage_pu':float(x[1]),'angle_rad':float(x[0]),'angle_deg':float(np.degrees(x[0])), 'iterations_count':len(hist)-1,'residual_pu':hist[-1]}
+        histories[name]=hist
+    # Eliminate angle: u=V^2. Select high-voltage branch by bracketing above vertex.
+    def poly(u): return (u-X*Q)**2+(X*P)**2-E*E*u
+    vertex=(E*E+2*X*Q)/2
+    u=brentq(poly,vertex,2,xtol=1e-14); v=math.sqrt(u)
+    d=math.atan2(X*P,u-X*Q)
+    for row in out.values():
+        row['voltage_check_abs_pu']=abs(row['voltage_pu']-v)
+        row['angle_check_abs_rad']=abs(row['angle_rad']-d)
+    result={'inputs':{'source_voltage_pu':E,'line_reactance_pu':X,'net_active_power_pu':P,'net_reactive_power_pu':Q,'initial_angle_rad':float(x0[0]),'initial_voltage_pu':float(x0[1]),'tolerance_pu':tol,'iteration_limit_count':limit},'solvers':out,'independent_check':{'voltage_pu':v,'angle_rad':d,'angle_deg':math.degrees(d),'residual_pu':float(np.linalg.norm(f([d,v]),np.inf))},'residual_history_pu':histories}
+    DOCS.mkdir(exist_ok=True)
+    fig,ax=plt.subplots();
+    for k,h in histories.items(): ax.semilogy(range(len(h)),np.maximum(h,1e-16),'o-',label=k)
+    ax.set(xlabel='Iteration (count)',ylabel='Infinity-norm residual (p.u.)'); ax.legend(); fig.tight_layout(); fig.savefig(DOCS/'convergence.png',dpi=150); plt.close(fig)
+    return result
+
+def load():
+    if not DATA.exists():
+        DATA.parent.mkdir(exist_ok=True)
+        with urllib.request.urlopen(URL,timeout=60) as r: raw=r.read()
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            name=next(n for n in z.namelist() if n.endswith('Data_for_UCI_named.csv'))
+            DATA.write_bytes(z.read(name))
+    return pd.read_csv(DATA)
+
+def ml():
+    raw=load(); cols=[f'tau{i}' for i in range(1,5)]+[f'p{i}' for i in range(2,5)]+[f'g{i}' for i in range(1,5)]
+    assert set(cols+['stab','stabf','p1'])<=set(raw.columns)
+    assert not raw[cols+['stab']].isna().any().any()
+    assert np.allclose(raw.p1,-raw[['p2','p3','p4']].sum(axis=1),atol=1e-7)
+    assert np.array_equal(raw.stab.gt(0).to_numpy(),raw.stabf.eq('unstable').to_numpy())
+    assert len(raw)==10000, 'Expected the original 10,000-row UCI dataset'
+    # If duplicate feature vectors exist, remove all duplicated vectors except first;
+    # verify that there are no contradictory targets before doing so.
+    assert raw.groupby(cols,dropna=False).stab.nunique().max()==1
+    df=raw.drop_duplicates(subset=cols).copy(); X=df[cols]; y=df.stab
+    Xtr,Xte,ytr,yte=train_test_split(X,y,test_size=.2,random_state=SEED,stratify=y.gt(0))
+    cv=KFold(n_splits=5,shuffle=True,random_state=SEED)
+    def scaled(est): return TransformedTargetRegressor(regressor=make_pipeline(StandardScaler(),est),transformer=StandardScaler())
+    specs={
+      'Kernel Ridge Regression':(scaled(KernelRidge(kernel='rbf')),{'regressor__kernelridge__alpha':[.01,.1],'regressor__kernelridge__gamma':[.02,.1]}),
+      'Extra Trees Regression':(ExtraTreesRegressor(random_state=SEED,n_estimators=200,n_jobs=2),{'max_features':[.7,1.0],'min_samples_leaf':[1,3]}),
+      'Multilayer Perceptron':(scaled(MLPRegressor(random_state=SEED,early_stopping=True,max_iter=600,n_iter_no_change=25)),{'regressor__mlpregressor__hidden_layer_sizes':[(64,32),(128,64)],'regressor__mlpregressor__alpha':[.0001,.001]})}
+    models={}; rows={}; preds={}; near_cut=.01
+    def evaluate(model):
+        p=model.predict(Xte); tr=model.predict(Xtr); near=np.abs(yte)<=near_cut
+        tn,fp,fn,tp=confusion_matrix(yte>0,p>0,labels=[False,True]).ravel()
+        return {'MAE_s^-1':float(mean_absolute_error(yte,p)),'RMSE_s^-1':float(np.sqrt(mean_squared_error(yte,p))),'R2_dimensionless':float(r2_score(yte,p)),'train_MAE_s^-1':float(mean_absolute_error(ytr,tr)),'near_boundary_MAE_s^-1':float(mean_absolute_error(yte[near],p[near])) if near.any() else None,'balanced_accuracy_dimensionless':float(balanced_accuracy_score(yte>0,p>0)),'false_stable_count':int(fn),'unstable_recall_dimensionless':float(tp/(tp+fn))},p
+    base=DummyRegressor(strategy='mean').fit(Xtr,ytr); baseline,_=evaluate(base)
+    for name,(est,grid) in specs.items():
+        print('Fitting',name,flush=True)
+        search=GridSearchCV(est,grid,scoring='neg_mean_absolute_error',cv=cv,n_jobs=1,refit=True,error_score='raise')
+        search.fit(Xtr,ytr); models[name]=search.best_estimator_
+        row,p=evaluate(search.best_estimator_); idx=search.best_index_
+        row.update({'CV_MAE_s^-1':float(-search.best_score_),'CV_MAE_std_s^-1':float(search.cv_results_['std_test_score'][idx]),'best_parameters':search.best_params_,'candidate_count':len(search.cv_results_['params'])})
+        row['generalization_gap_s^-1']=row['MAE_s^-1']-row['train_MAE_s^-1']
+        row['baseline_improvement_percent']=100*(1-row['MAE_s^-1']/baseline['MAE_s^-1'])
+        rows[name]=row; preds[name]=p
+    # Predeclared primary selection uses CV only; test results audit generalization.
+    best=min(rows,key=lambda k:rows[k]['CV_MAE_s^-1']); test_best=min(rows,key=lambda k:rows[k]['MAE_s^-1'])
+    imp=permutation_importance(models[best],Xte,yte,scoring='neg_mean_absolute_error',n_repeats=5,random_state=SEED,n_jobs=1)
+    importance={k:float(v) for k,v in sorted(zip(cols,imp.importances_mean),key=lambda z:-z[1])}
+    fig,ax=plt.subplots(figsize=(8,4)); ax.barh(list(rows),[r['MAE_s^-1'] for r in rows.values()]); ax.set_xlabel('Held-out MAE (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'mae.png',dpi=150); plt.close(fig)
+    fig,axes=plt.subplots(1,len(preds),figsize=(13,4),sharex=True,sharey=True)
+    lo=min(yte.min(),*(v.min() for v in preds.values())); hi=max(yte.max(),*(v.max() for v in preds.values()))
+    for ax,(name,p) in zip(axes,preds.items()):
+        ax.scatter(yte,p,s=7,alpha=.35); ax.plot([lo,hi],[lo,hi],'k--'); ax.set(title=name,xlabel='Actual stability (s⁻¹)')
+    axes[0].set_ylabel('Predicted stability (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'predictions.png',dpi=150); plt.close(fig)
+    fig,ax=plt.subplots(); ax.barh(list(importance)[::-1],list(importance.values())[::-1]); ax.set_xlabel('Increase in MAE after permutation (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'importance.png',dpi=150); plt.close(fig)
+    fig,ax=plt.subplots();
+    for k,p in preds.items(): ax.hist(p-yte,bins=35,histtype='step',label=k)
+    ax.set(xlabel='Prediction error (s⁻¹)',ylabel='Samples (count)'); ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(DOCS/'residuals.png',dpi=150); plt.close(fig)
+    return {'data':{'raw_rows_count':len(raw),'raw_columns_count':len(raw.columns),'duplicate_rows_count':int(raw.duplicated().sum()),'removed_feature_duplicates_count':len(raw)-len(df),'missing_cells_count':int(raw.isna().sum().sum()),'feature_count':len(cols),'features':cols,'train_count':len(Xtr),'test_count':len(Xte),'near_boundary_count':int((np.abs(yte)<=near_cut).sum()),'near_boundary_threshold_s^-1':near_cut,'seed_dimensionless':SEED,'folds_count':5,'sha256':hashlib.sha256(DATA.read_bytes()).hexdigest()},'baseline_reference_only':baseline,'models':rows,'selected_by_CV_MAE':best,'lowest_test_MAE':test_best,'permutation_importance_s^-1':importance,'eda':{c:{'min':float(df[c].min()),'max':float(df[c].max()),'mean':float(df[c].mean()),'correlation_with_stab':float(df[c].corr(y))} for c in cols+['stab']}}
+
+
+METRICS=[('CV_MAE_s^-1','Validation MAE (s⁻¹)',min),('MAE_s^-1','Test MAE (s⁻¹)',min),('RMSE_s^-1','Test RMSE (s⁻¹)',min),('R2_dimensionless','Test R² (dimensionless)',max),('CV_MAE_std_s^-1','CV MAE standard deviation (s⁻¹)',min),('near_boundary_MAE_s^-1','Near-boundary MAE (s⁻¹)',min),('false_stable_count','False-stable predictions (count)',min),('balanced_accuracy_dimensionless','Balanced accuracy (dimensionless)',max),('train_MAE_s^-1','Training MAE (s⁻¹)',None),('generalization_gap_s^-1','Test minus training MAE (s⁻¹)',None),('baseline_improvement_percent','Improvement over baseline (%)',max)]
+
+def fmt(v):
+    if v is None: return 'N/A'
+    if isinstance(v,float): return f'{v:.9g}'
+    if isinstance(v,(list,dict,tuple)): return '`'+json.dumps(v)+'`'
+    return str(v)
+
+def kv(d):
+    return '| Quantity | Value |\n|---|---|\n'+''.join(f'| {k} | {fmt(v)} |\n' for k,v in d.items())
+
+def page(name,title,body):
+    nav='[Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)'
+    (ROOT/name).write_text(f'---\nlayout: default\ntitle: "{title}"\n---\n\n# {title}\n\n{nav}\n\n{body}\n',encoding='utf-8')
+
+def site(r):
+    n=r['numerical']; m=r.get('machine_learning'); a=n['solvers']['Newton–Raphson']; b=n['solvers']['Broyden']
+    ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The study compares RBF Kernel Ridge, Extra Trees and MLP regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). Simulated data cannot establish real-world reliability."
+    page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow problem is solved with Newton–Raphson and Broyden and independently checked with Brent's method. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
+    page('numerical.md','Nonlinear AC power flow',"""## Problem and equations
+A lossless two-bus AC network is considered separately from the delayed-control dataset. The unknowns are receiving-end angle δ and voltage V. P and Q are signed net injections. Per-unit quantities are dimensionless.
+
+`F1 = EV sin(δ)/X − P`
+
+`F2 = (V² − EV cos(δ))/X − Q`
+
+The analytical Jacobian is obtained by differentiating with respect to δ and V:
+
+`J = [[EV cos(δ)/X, E sin(δ)/X], [EV sin(δ)/X, (2V − E cos(δ))/X]]`
+
+Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jacobian and applies `B_new = B + (y − Bs)sᵀ/(sᵀs)` where s is the step and y is the change in residual. The stopping criterion is the infinity norm of the residual.
+
+## Inputs
+"""+kv(n['inputs'])+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"\n## Independent verification\nEliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.\n\n"+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
+    body='''## Data and task
+Arzamasov, V. (2018). [Electrical Grid Stability Simulated Data](https://doi.org/10.24432/C5PG66). UCI Machine Learning Repository. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data describe a simulated four-node grid, not field measurements.
+
+Predict `stab`, the maximum real part of a characteristic root (s⁻¹). Positive values indicate linear instability. Exclude `stabf` (target leakage) and `p1` (redundancy). Reaction times are in s, normalized power parameters in s⁻², and elasticity coefficients in s⁻¹.
+
+## Models and validation
+Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages randomized regression trees. MLP uses nonlinear hidden layers and early stopping. The KRR and MLP pipelines scale the input and target within the fitting procedure. Grid search uses only the training split. Select the model by lowest mean cross-validation MAE, then audit held-out performance. The training-mean baseline is a reference, not a fourth tuned model.
+
+'''
+    if m:
+        body+='## Dataset audit\n'+kv(m['data'])+'\n## Exploratory statistics\n| Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |\n|---|---|---:|---:|---:|---:|\n'
+        for c,d in m['eda'].items():
+            unit='s' if c.startswith('tau') else 's⁻²' if c.startswith('p') else 's⁻¹'
+            body+='| '+' | '.join([c,unit,*[fmt(v) for v in d.values()]])+' |\n'
+        body+='\n## Held-out and validation comparison\n| Metric | '+' | '.join(m['models'])+' |\n|---|'+'---:|'*len(m['models'])+'\n'
+        for key,label,_ in METRICS: body+='| '+label+' | '+' | '.join(fmt(v[key]) for v in m['models'].values())+' |\n'
+        body+='\n## Selected hyperparameters\n'
+        for name,v in m['models'].items(): body+=f'\n### {name}\n'+kv({'candidate_count':v['candidate_count'],'best_parameters':v['best_parameters']})
+        body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])+'\n## Evidence-based comparison\n'
+        body+=f"Selected by training-only CV: **{m['selected_by_CV_MAE']}**. Lowest observed test MAE: **{m['lowest_test_MAE']}**. A different test winner is possible; do not retune using the test set.\n\n"
+        for key,label,direction in METRICS:
+            vals={k:v[key] for k,v in m['models'].items() if v[key] is not None}
+            if direction and vals:
+                val=direction(vals.values()); leaders=', '.join(k for k,v in vals.items() if v==val)
+                body+=f'- {label}: best observed {leaders}, {fmt(val)}. '+ '; '.join(f'{k}: {fmt(v)}' for k,v in vals.items())+'.\n'
+        body+='\nA smaller error gap can indicate less overfitting, but must be considered alongside absolute errors. The comparisons do not establish causal reasons for superiority; investigate smoothness, regularization and feature interactions as hypotheses.\n\n'
+        body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'])+'\nImportance is measured as the increase in MAE (s⁻¹), not causal influence.'
+        body += '\n## Discussion and conclusion\n\nThe Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R2, and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established.\n\n'
+    else: body+='**ML results pending: download the original dataset and execute `python run.py`. Do not submit this draft.**'
+    page('model.md','Dataset and machine learning comparison',body)
+    page('presentation.md','Presentation', '''## Previous course presentation
+[Week 10 RBF-SVR slides (PDF)](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pdf)
+
+[Week 10 PowerPoint](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pptx)
+
+## Final walkthrough
+Explain the problem, residuals and independent check, then the dataset, validation strategy, comparison table, engineering errors and limitations. Demonstrate the reproduction command. Record in your own voice. Add the actual unlisted video link after recording.''')
+    page('code.md','Code, sources and reproducibility', '''## Reproduce
+From the repository root:
+
+```bash
+python -m pip install -r requirements.txt
+python run.py
+python verify_outputs.py
+```
+
+[Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
+
+## Sources
+- [UCI dataset and attribution](https://doi.org/10.24432/C5PG66), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Kernel Ridge](https://scikit-learn.org/stable/modules/kernel_ridge.html), [Extra Trees](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.ExtraTreesRegressor.html), [MLP](https://scikit-learn.org/stable/modules/generated/sklearn.neural_network.MLPRegressor.html).
+- [Broyden's original paper](https://doi.org/10.1090/S0025-5718-1965-0198670-6), [Brent solver](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html).
+
+## AI use
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
+'''+ '\n## Software versions\n'+kv(r['software']))
+
+def main():
+    parser=argparse.ArgumentParser(); parser.add_argument('--numerical-only',action='store_true'); args=parser.parse_args()
+    with threadpool_limits(limits=2):
+        result={'numerical':numerical()}
+        if not args.numerical_only: result['machine_learning']=ml()
+    result['software']={'numpy':np.__version__,'pandas':pd.__version__,'scikit-learn':sklearn.__version__,'scipy':scipy.__version__}
+    output=json.dumps(result,indent=2,allow_nan=False)
+    (ROOT/'results.json').write_text(output+'\n',encoding='utf-8')
+    (ROOT/'console_output.txt').write_text(output+'\n',encoding='utf-8')
+    site(result); print(output)
+if __name__=='__main__': main()
