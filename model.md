@@ -76,7 +76,7 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
 | Quantity | Value |
 |---|---|
 | candidate_count | 4 |
-| best_parameters | `{"max_features": 1.0, "min_samples_leaf": 1}` |
+| best_parameters | `{"extratreesregressor__max_features": 1.0, "extratreesregressor__min_samples_leaf": 1}` |
 
 ### Multilayer Perceptron
 | Quantity | Value |
@@ -95,6 +95,8 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
 | balanced_accuracy_dimensionless | 0.5 |
 | false_stable_count | 0 |
 | unstable_recall_dimensionless | 1 |
+| CV_MAE_s^-1 | 0.0312247088 |
+| CV_MAE_std_s^-1 | 0.000378947893 |
 
 ## Evidence-based comparison
 Selected by training-only CV: **Multilayer Perceptron**. Lowest observed test MAE: **Multilayer Perceptron**. A different test winner is possible; do not retune using the test set.
@@ -139,4 +141,52 @@ Importance is measured as the increase in MAE (s⁻¹), not causal influence.
 
 The Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R2, and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established.
 
+
+## EDA decisions and validation protocol
+
+- No missing input values were found, so imputation was unnecessary.
+- Identical feature-vector duplicates were checked before splitting.
+- The redundant p1 feature was removed because power parameters sum to zero.
+- The target-derived stabf feature was excluded to prevent leakage.
+- Kernel Ridge and MLP use input and target scaling within the fitting procedure; Extra Trees uses a pipeline without scaling.
+- A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.
+- The same shuffled training-only cross-validation folds and MAE score apply to the dummy and all trained models.
+- This rerun retains the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.
+
+## Unified model comparison
+| Model | CV mean MAE (s^-1) | CV SD (s^-1) | Test MAE (s^-1) |
+|---|---:|---:|---:|
+| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 |
+| Kernel Ridge Regression | 0.00493712508 | 5.17456239e-05 | 0.00477509811 |
+| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 |
+| Multilayer Perceptron | 0.00493407551 | 5.38996764e-05 | 0.00471150385 |
+
+## Learning curve
+
+![Learning curve](figures/learning_curve.png)
+
+| Training count | Training MAE (s^-1) | Validation MAE (s^-1) | Validation SD (s^-1) | Gap (s^-1) |
+|---:|---:|---:|---:|---:|
+| 1280 | 0.0027375395 | 0.00795287961 | 0.000112017041 | 0.00521534011 |
+| 2560 | 0.0031979073 | 0.00639491685 | 0.000265098562 | 0.00319700955 |
+| 3840 | 0.00313620831 | 0.00577320549 | 0.000117294537 | 0.00263699718 |
+| 5120 | 0.00348630977 | 0.0053198352 | 0.000135231177 | 0.00183352543 |
+| 6400 | 0.00316157972 | 0.00500056959 | 0.0001690664 | 0.00183898987 |
+
+The learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The training-validation gap and validation-error trend help diagnose variance and potential benefits of more data.
+
+## Quantitative residual analysis
+
+Prediction error is defined as predicted minus actual stability.
+
+| Quantity | Value |
+|---|---|
+| mean_error_s^-1 | 0.000251691754 |
+| median_error_s^-1 | -0.000123634433 |
+| error_sd_s^-1 | 0.0069841872 |
+| error_5th_percentile_s^-1 | -0.00968632826 |
+| error_95th_percentile_s^-1 | 0.0110746133 |
+| correlation_with_predictions_dimensionless | -0.0223321965 |
+
+![Residual analysis](figures/residual_analysis.png)
 

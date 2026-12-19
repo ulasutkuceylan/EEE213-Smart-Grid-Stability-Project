@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
-from sklearn.model_selection import train_test_split, KFold, GridSearchCV
+from sklearn.model_selection import train_test_split, KFold, GridSearchCV, cross_val_score, learning_curve
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.compose import TransformedTargetRegressor
@@ -112,25 +112,124 @@ def ml():
     def scaled(est): return TransformedTargetRegressor(regressor=make_pipeline(StandardScaler(),est),transformer=StandardScaler())
     specs={
       'Kernel Ridge Regression':(scaled(KernelRidge(kernel='rbf')),{'regressor__kernelridge__alpha':[.01,.1],'regressor__kernelridge__gamma':[.02,.1]}),
-      'Extra Trees Regression':(ExtraTreesRegressor(random_state=SEED,n_estimators=200,n_jobs=2),{'max_features':[.7,1.0],'min_samples_leaf':[1,3]}),
+      'Extra Trees Regression':(make_pipeline(ExtraTreesRegressor(random_state=SEED,n_estimators=200,n_jobs=2)),{'extratreesregressor__max_features':[.7,1.0],'extratreesregressor__min_samples_leaf':[1,3]}),
       'Multilayer Perceptron':(scaled(MLPRegressor(random_state=SEED,early_stopping=True,max_iter=600,n_iter_no_change=25)),{'regressor__mlpregressor__hidden_layer_sizes':[(64,32),(128,64)],'regressor__mlpregressor__alpha':[.0001,.001]})}
     models={}; rows={}; preds={}; near_cut=.01
     def evaluate(model):
         p=model.predict(Xte); tr=model.predict(Xtr); near=np.abs(yte)<=near_cut
         tn,fp,fn,tp=confusion_matrix(yte>0,p>0,labels=[False,True]).ravel()
         return {'MAE_s^-1':float(mean_absolute_error(yte,p)),'RMSE_s^-1':float(np.sqrt(mean_squared_error(yte,p))),'R2_dimensionless':float(r2_score(yte,p)),'train_MAE_s^-1':float(mean_absolute_error(ytr,tr)),'near_boundary_MAE_s^-1':float(mean_absolute_error(yte[near],p[near])) if near.any() else None,'balanced_accuracy_dimensionless':float(balanced_accuracy_score(yte>0,p>0)),'false_stable_count':int(fn),'unstable_recall_dimensionless':float(tp/(tp+fn))},p
-    base=DummyRegressor(strategy='mean').fit(Xtr,ytr); baseline,_=evaluate(base)
-    for name,(est,grid) in specs.items():
-        print('Fitting',name,flush=True)
-        search=GridSearchCV(est,grid,scoring='neg_mean_absolute_error',cv=cv,n_jobs=1,refit=True,error_score='raise')
-        search.fit(Xtr,ytr); models[name]=search.best_estimator_
-        row,p=evaluate(search.best_estimator_); idx=search.best_index_
-        row.update({'CV_MAE_s^-1':float(-search.best_score_),'CV_MAE_std_s^-1':float(search.cv_results_['std_test_score'][idx]),'best_parameters':search.best_params_,'candidate_count':len(search.cv_results_['params'])})
-        row['generalization_gap_s^-1']=row['MAE_s^-1']-row['train_MAE_s^-1']
-        row['baseline_improvement_percent']=100*(1-row['MAE_s^-1']/baseline['MAE_s^-1'])
-        rows[name]=row; preds[name]=p
-    # Predeclared primary selection uses CV only; test results audit generalization.
-    best=min(rows,key=lambda k:rows[k]['CV_MAE_s^-1']); test_best=min(rows,key=lambda k:rows[k]['MAE_s^-1'])
+
+    base = DummyRegressor(strategy="mean")
+    dummy_cv = -cross_val_score(
+        base, Xtr, ytr, cv=cv,
+        scoring="neg_mean_absolute_error"
+    )
+    base.fit(Xtr, ytr)
+
+    for name, (est, grid) in specs.items():
+        print("Fitting", name, flush=True)
+
+        search = GridSearchCV(
+            est, grid, scoring="neg_mean_absolute_error",
+            cv=cv, n_jobs=1, refit=True, error_score="raise"
+        )
+
+        search.fit(Xtr, ytr)
+        models[name] = search.best_estimator_
+        idx = search.best_index_
+
+        rows[name] = {
+            "CV_MAE_s^-1": float(-search.best_score_),
+            "CV_MAE_std_s^-1": float(search.cv_results_["std_test_score"][idx]),
+            "best_parameters": search.best_params_,
+            "candidate_count": len(search.cv_results_["params"])
+        }
+
+    best = min(rows, key=lambda k: rows[k]["CV_MAE_s^-1"])
+
+    print("Calculating learning curve", flush=True)
+
+    sizes, train_scores, valid_scores = learning_curve(
+        models[best], Xtr, ytr,
+        train_sizes=[.2, .4, .6, .8, 1.0],
+        cv=cv,
+        scoring="neg_mean_absolute_error",
+        shuffle=True,
+        random_state=SEED,
+        n_jobs=1,
+        error_score="raise"
+    )
+
+    train_errors = -train_scores
+    valid_errors = -valid_scores
+
+    learning_diagnostics = [
+        {
+            "training_count": int(size),
+            "training_MAE_s^-1": float(tr.mean()),
+            "validation_MAE_s^-1": float(va.mean()),
+            "validation_sd_s^-1": float(va.std()),
+            "gap_s^-1": float(va.mean() - tr.mean())
+        }
+        for size, tr, va in zip(sizes, train_errors, valid_errors)
+    ]
+
+    fig, ax = plt.subplots()
+    ax.plot(sizes, train_errors.mean(axis=1), "o-", label="Training MAE")
+    ax.plot(sizes, valid_errors.mean(axis=1), "o-", label="Validation MAE")
+    ax.fill_between(
+        sizes,
+        valid_errors.mean(axis=1) - valid_errors.std(axis=1),
+        valid_errors.mean(axis=1) + valid_errors.std(axis=1),
+        alpha=.15
+    )
+    ax.set(xlabel="Training observations (count)", ylabel="MAE (s^-1)")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(DOCS/"learning_curve.png", dpi=150)
+    plt.close(fig)
+
+    print("Evaluating the fixed models on held-out data", flush=True)
+
+    baseline, _ = evaluate(base)
+    baseline["CV_MAE_s^-1"] = float(dummy_cv.mean())
+    baseline["CV_MAE_std_s^-1"] = float(dummy_cv.std())
+
+    for name, model in models.items():
+        row, prediction = evaluate(model)
+        rows[name].update(row)
+        rows[name]["generalization_gap_s^-1"] = (
+            row["MAE_s^-1"] - row["train_MAE_s^-1"]
+        )
+        rows[name]["baseline_improvement_percent"] = (
+            100*(1-row["MAE_s^-1"]/baseline["MAE_s^-1"])
+        )
+        preds[name] = prediction
+
+    test_best = min(rows, key=lambda k: rows[k]["MAE_s^-1"])
+
+    residual = np.asarray(preds[best]) - np.asarray(yte)
+
+    residual_diagnostics = {
+        "mean_error_s^-1": float(residual.mean()),
+        "median_error_s^-1": float(np.median(residual)),
+        "error_sd_s^-1": float(residual.std()),
+        "error_5th_percentile_s^-1": float(np.percentile(residual, 5)),
+        "error_95th_percentile_s^-1": float(np.percentile(residual, 95)),
+        "correlation_with_predictions_dimensionless": float(
+            np.corrcoef(preds[best], residual)[0,1]
+        )
+    }
+
+    fig, ax = plt.subplots()
+    ax.scatter(preds[best], residual, s=8, alpha=.3)
+    ax.axhline(0, color="black", linestyle="--")
+    ax.set(xlabel="Predicted stability (s^-1)", ylabel="Prediction error (s^-1)")
+    fig.tight_layout()
+    fig.savefig(DOCS/"residual_analysis.png", dpi=150)
+    plt.close(fig)
+
     imp=permutation_importance(models[best],Xte,yte,scoring='neg_mean_absolute_error',n_repeats=5,random_state=SEED,n_jobs=1)
     importance={k:float(v) for k,v in sorted(zip(cols,imp.importances_mean),key=lambda z:-z[1])}
     fig,ax=plt.subplots(figsize=(8,4)); ax.barh(list(rows),[r['MAE_s^-1'] for r in rows.values()]); ax.set_xlabel('Held-out MAE (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'mae.png',dpi=150); plt.close(fig)
@@ -143,7 +242,7 @@ def ml():
     fig,ax=plt.subplots();
     for k,p in preds.items(): ax.hist(p-yte,bins=35,histtype='step',label=k)
     ax.set(xlabel='Prediction error (s⁻¹)',ylabel='Samples (count)'); ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(DOCS/'residuals.png',dpi=150); plt.close(fig)
-    return {'data':{'raw_rows_count':len(raw),'raw_columns_count':len(raw.columns),'duplicate_rows_count':int(raw.duplicated().sum()),'removed_feature_duplicates_count':len(raw)-len(df),'missing_cells_count':int(raw.isna().sum().sum()),'feature_count':len(cols),'features':cols,'train_count':len(Xtr),'test_count':len(Xte),'near_boundary_count':int((np.abs(yte)<=near_cut).sum()),'near_boundary_threshold_s^-1':near_cut,'seed_dimensionless':SEED,'folds_count':5,'sha256':hashlib.sha256(DATA.read_bytes()).hexdigest()},'baseline_reference_only':baseline,'models':rows,'selected_by_CV_MAE':best,'lowest_test_MAE':test_best,'permutation_importance_s^-1':importance,'eda':{c:{'min':float(df[c].min()),'max':float(df[c].max()),'mean':float(df[c].mean()),'correlation_with_stab':float(df[c].corr(y))} for c in cols+['stab']}}
+    return {'data':{'raw_rows_count':len(raw),'raw_columns_count':len(raw.columns),'duplicate_rows_count':int(raw.duplicated().sum()),'removed_feature_duplicates_count':len(raw)-len(df),'missing_cells_count':int(raw.isna().sum().sum()),'feature_count':len(cols),'features':cols,'train_count':len(Xtr),'test_count':len(Xte),'near_boundary_count':int((np.abs(yte)<=near_cut).sum()),'near_boundary_threshold_s^-1':near_cut,'seed_dimensionless':SEED,'folds_count':5,'sha256':hashlib.sha256(DATA.read_bytes()).hexdigest()},'baseline_reference_only':baseline,'learning_curve_diagnostics':learning_diagnostics,'residual_diagnostics':residual_diagnostics,'models':rows,'selected_by_CV_MAE':best,'lowest_test_MAE':test_best,'permutation_importance_s^-1':importance,'eda':{c:{'min':float(df[c].min()),'max':float(df[c].max()),'mean':float(df[c].mean()),'correlation_with_stab':float(df[c].corr(y))} for c in cols+['stab']}}
 
 
 METRICS=[('CV_MAE_s^-1','Validation MAE (s⁻¹)',min),('MAE_s^-1','Test MAE (s⁻¹)',min),('RMSE_s^-1','Test RMSE (s⁻¹)',min),('R2_dimensionless','Test R² (dimensionless)',max),('CV_MAE_std_s^-1','CV MAE standard deviation (s⁻¹)',min),('near_boundary_MAE_s^-1','Near-boundary MAE (s⁻¹)',min),('false_stable_count','False-stable predictions (count)',min),('balanced_accuracy_dimensionless','Balanced accuracy (dimensionless)',max),('train_MAE_s^-1','Training MAE (s⁻¹)',None),('generalization_gap_s^-1','Test minus training MAE (s⁻¹)',None),('baseline_improvement_percent','Improvement over baseline (%)',max)]
@@ -228,6 +327,44 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         body+='\nA smaller error gap can indicate less overfitting, but must be considered alongside absolute errors. The comparisons do not establish causal reasons for superiority; investigate smoothness, regularization and feature interactions as hypotheses.\n\n'
         body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'])+'\nImportance is measured as the increase in MAE (s⁻¹), not causal influence.'
         body += '\n## Discussion and conclusion\n\nThe Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R2, and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established.\n\n'
+
+        body += "\n## EDA decisions and validation protocol\n\n"
+        body += "- No missing input values were found, so imputation was unnecessary.\n"
+        body += "- Identical feature-vector duplicates were checked before splitting.\n"
+        body += "- The redundant p1 feature was removed because power parameters sum to zero.\n"
+        body += "- The target-derived stabf feature was excluded to prevent leakage.\n"
+        body += "- Kernel Ridge and MLP use input and target scaling within the fitting procedure; Extra Trees uses a pipeline without scaling.\n"
+        body += "- A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.\n"
+        body += "- The same shuffled training-only cross-validation folds and MAE score apply to the dummy and all trained models.\n"
+        body += "- This rerun retains the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.\n"
+
+        body += "\n## Unified model comparison\n"
+        body += "| Model | CV mean MAE (s^-1) | CV SD (s^-1) | Test MAE (s^-1) |\n|---|---:|---:|---:|\n"
+
+        all_models = {"Dummy mean": m["baseline_reference_only"], **m["models"]}
+
+        for name, values in all_models.items():
+            body += "| " + " | ".join([
+                name,
+                fmt(values["CV_MAE_s^-1"]),
+                fmt(values["CV_MAE_std_s^-1"]),
+                fmt(values["MAE_s^-1"])
+            ]) + " |\n"
+
+        body += "\n## Learning curve\n"
+        body += "\n![Learning curve](figures/learning_curve.png)\n"
+        body += "\n| Training count | Training MAE (s^-1) | Validation MAE (s^-1) | Validation SD (s^-1) | Gap (s^-1) |\n|---:|---:|---:|---:|---:|\n"
+
+        for entry in m["learning_curve_diagnostics"]:
+            body += "| " + " | ".join(fmt(v) for v in entry.values()) + " |\n"
+
+        body += "\nThe learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The training-validation gap and validation-error trend help diagnose variance and potential benefits of more data.\n"
+
+        body += "\n## Quantitative residual analysis\n"
+        body += "\nPrediction error is defined as predicted minus actual stability.\n\n"
+        body += kv(m["residual_diagnostics"])
+        body += "\n![Residual analysis](figures/residual_analysis.png)\n"
+
     else: body+='**ML results pending: download the original dataset and execute `python run.py`. Do not submit this draft.**'
     page('model.md','Dataset and machine learning comparison',body)
     page('presentation.md','Presentation', '''## Previous course presentation
