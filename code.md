@@ -34,9 +34,6 @@ python verify_outputs.py
 
 [7] SciPy Developers, "scipy.optimize.brentq." [Online]. Available: <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html>
 
-## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
-
 ## Software versions
 | Quantity | Value |
 |---|---|
@@ -45,3 +42,5 @@ ChatGPT assisted with project planning, mathematical explanations, Python implem
 | scikit-learn | 1.8.0 |
 | scipy | 1.17.0 |
 
+## AI use
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.

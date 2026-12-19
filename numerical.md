@@ -66,6 +66,9 @@ Eliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the h
 
 ![Residual convergence](figures/convergence.png)
 
+*Figure: Newton-Raphson reduces the residual faster than Broyden in this experiment. Both methods satisfy the convergence tolerance.*
+
+
 Newton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.
 
 ## Finite-difference Jacobian check

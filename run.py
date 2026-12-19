@@ -232,13 +232,13 @@ def ml():
 
     imp=permutation_importance(models[best],Xte,yte,scoring='neg_mean_absolute_error',n_repeats=5,random_state=SEED,n_jobs=1)
     importance={k:float(v) for k,v in sorted(zip(cols,imp.importances_mean),key=lambda z:-z[1])}
-    fig,ax=plt.subplots(figsize=(8,4)); ax.barh(list(rows),[r['MAE_s^-1'] for r in rows.values()]); ax.set_xlabel('Held-out MAE (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'mae.png',dpi=150); plt.close(fig)
+    fig,ax=plt.subplots(figsize=(8,4)); ax.barh(list(rows),[r['MAE_s^-1'] for r in rows.values()]); ax.set_ylabel('Model'); ax.set_xlabel('Held-out MAE (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'mae.png',dpi=150); plt.close(fig)
     fig,axes=plt.subplots(1,len(preds),figsize=(13,4),sharex=True,sharey=True)
     lo=min(yte.min(),*(v.min() for v in preds.values())); hi=max(yte.max(),*(v.max() for v in preds.values()))
     for ax,(name,p) in zip(axes,preds.items()):
         ax.scatter(yte,p,s=7,alpha=.35); ax.plot([lo,hi],[lo,hi],'k--'); ax.set(title=name,xlabel='Actual stability (s⁻¹)')
     axes[0].set_ylabel('Predicted stability (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'predictions.png',dpi=150); plt.close(fig)
-    fig,ax=plt.subplots(); ax.barh(list(importance)[::-1],list(importance.values())[::-1]); ax.set_xlabel('Increase in MAE after permutation (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'importance.png',dpi=150); plt.close(fig)
+    fig,ax=plt.subplots(); ax.barh(list(importance)[::-1],list(importance.values())[::-1]); ax.set_ylabel('Feature'); ax.set_xlabel('Increase in MAE after permutation (s⁻¹)'); fig.tight_layout(); fig.savefig(DOCS/'importance.png',dpi=150); plt.close(fig)
     fig,ax=plt.subplots();
     for k,p in preds.items(): ax.hist(p-yte,bins=35,histtype='step',label=k)
     ax.set(xlabel='Prediction error (s⁻¹)',ylabel='Samples (count)'); ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(DOCS/'residuals.png',dpi=150); plt.close(fig)
@@ -257,6 +257,28 @@ def kv(d):
     return '| Quantity | Value |\n|---|---|\n'+''.join(f'| {k} | {fmt(v)} |\n' for k,v in d.items())
 
 def page(name,title,body):
+    captions = {
+        "convergence": "Newton-Raphson reduces the residual faster than Broyden in this experiment. Both methods satisfy the convergence tolerance.",
+        "mae": "Multilayer Perceptron achieves the lowest held-out mean absolute error, followed closely by Kernel Ridge Regression.",
+        "predictions": "Multilayer Perceptron provides the closest overall agreement with actual stability values, consistent with its lowest RMSE.",
+        "residuals": "The prediction error distributions illustrate model differences; Multilayer Perceptron has the lowest overall RMSE.",
+        "importance": "Reaction times and elasticity coefficients contribute more to prediction performance than the nominal power features.",
+        "learning_curve": "Validation error decreases and the training-validation gap narrows as the training sample increases, suggesting a variance limitation.",
+        "residual_analysis": "The selected model has a small mean prediction error and little linear association between residuals and predicted values."
+    }
+
+    lines = []
+    for line in body.splitlines():
+        lines.append(line)
+        for figure, caption in captions.items():
+            if f"(figures/{figure}.png)" in line:
+                lines.extend(["", f"*Figure: {caption}*", ""])
+    body = "\n".join(lines)
+
+    if name == "code.md":
+        before, _, rest = body.partition("\n## AI use\n")
+        ai, _, software = rest.partition("\n## Software versions\n")
+        body = before.rstrip() + "\n\n## Software versions\n" + software.strip() + "\n\n## AI use\n" + ai.strip()
     nav='[Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)'
     (ROOT/name).write_text(f'---\nlayout: default\ntitle: "{title}"\n---\n\n# {title}\n\n{nav}\n\n{body}\n',encoding='utf-8')
 

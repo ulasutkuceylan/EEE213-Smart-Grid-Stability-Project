@@ -115,11 +115,23 @@ A smaller error gap can indicate less overfitting, but must be considered alongs
 
 ![mae](figures/mae.png)
 
+*Figure: Multilayer Perceptron achieves the lowest held-out mean absolute error, followed closely by Kernel Ridge Regression.*
+
+
 ![predictions](figures/predictions.png)
+
+*Figure: Multilayer Perceptron provides the closest overall agreement with actual stability values, consistent with its lowest RMSE.*
+
 
 ![residuals](figures/residuals.png)
 
+*Figure: The prediction error distributions illustrate model differences; Multilayer Perceptron has the lowest overall RMSE.*
+
+
 ![importance](figures/importance.png)
+
+*Figure: Reaction times and elasticity coefficients contribute more to prediction performance than the nominal power features.*
+
 
 ## Permutation importance for the CV-selected model
 | Quantity | Value |
@@ -165,6 +177,9 @@ The Multilayer Perceptron achieved the best overall predictive performance in th
 
 ![Learning curve](figures/learning_curve.png)
 
+*Figure: Validation error decreases and the training-validation gap narrows as the training sample increases, suggesting a variance limitation.*
+
+
 | Training count | Training MAE (s^-1) | Validation MAE (s^-1) | Validation SD (s^-1) | Gap (s^-1) |
 |---:|---:|---:|---:|---:|
 | 1280 | 0.0027375395 | 0.00795287961 | 0.000112017041 | 0.00521534011 |
@@ -189,4 +204,6 @@ Prediction error is defined as predicted minus actual stability.
 | correlation_with_predictions_dimensionless | -0.0223321965 |
 
 ![Residual analysis](figures/residual_analysis.png)
+
+*Figure: The selected model has a small mean prediction error and little linear association between residuals and predicted values.*
 
