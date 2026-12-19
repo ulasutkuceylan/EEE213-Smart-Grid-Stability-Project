@@ -55,6 +55,32 @@ def numerical():
         row['voltage_check_abs_pu']=abs(row['voltage_pu']-v)
         row['angle_check_abs_rad']=abs(row['angle_rad']-d)
     result={'inputs':{'source_voltage_pu':E,'line_reactance_pu':X,'net_active_power_pu':P,'net_reactive_power_pu':Q,'initial_angle_rad':float(x0[0]),'initial_voltage_pu':float(x0[1]),'tolerance_pu':tol,'iteration_limit_count':limit},'solvers':out,'independent_check':{'voltage_pu':v,'angle_rad':d,'angle_deg':math.degrees(d),'residual_pu':float(np.linalg.norm(f([d,v]),np.inf))},'residual_history_pu':histories}
+    h = 1e-6
+    fd_checks = {}
+    for label, state in [("Initial guess", x0), ("Verified solution", np.array([d, v]))]:
+        J_exact = jac(state)
+        J_fd = np.column_stack([
+            (f(state + h*e) - f(state - h*e))/(2*h)
+            for e in np.eye(2)
+        ])
+        errors = np.max(np.abs(J_exact - J_fd), axis=0)
+        fd_checks[label] = {
+            "max_angle_column_error_pu_per_rad": float(errors[0]),
+            "max_voltage_column_error_pu_per_pu": float(errors[1])
+        }
+        assert np.all(errors < 1e-6), "Jacobian verification failed"
+    result["finite_difference_check"] = {
+        "angle_step_rad": h,
+        "voltage_step_pu": h,
+        "checks": fd_checks
+    }
+    result["iteration_table"] = [
+        {"iteration_count": i, **{
+            name: history[i] if i < len(history) else None
+            for name, history in histories.items()
+        }}
+        for i in range(max(map(len, histories.values())))
+    ]
     DOCS.mkdir(exist_ok=True)
     fig,ax=plt.subplots();
     for k,h in histories.items(): ax.semilogy(range(len(h)),np.maximum(h,1e-16),'o-',label=k)
@@ -154,6 +180,26 @@ Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jac
 
 ## Inputs
 """+kv(n['inputs'])+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"\n## Independent verification\nEliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.\n\n"+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
+
+    extra = "\n## Finite-difference Jacobian check\n"
+    extra += "The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).\n\n"
+    fd = n["finite_difference_check"]
+    extra += kv({"Angle perturbation (rad)": fd["angle_step_rad"], "Voltage perturbation (p.u.)": fd["voltage_step_pu"]})
+    for label, values in fd["checks"].items():
+        extra += "\n### " + label + "\n" + kv(values)
+
+    extra += "\n## Iteration history\n"
+    extra += "| Iteration (count) | Newton residual (p.u.) | Broyden residual (p.u.) |\n|---|---:|---:|\n"
+
+    for row in n["iteration_table"]:
+        extra += "| " + " | ".join(fmt(v) for v in row.values()) + " |\n"
+
+    extra += "\n## Physical interpretation\n"
+    extra += "The receiving-end voltage is below the source voltage, indicating a substantial voltage drop. The negative phase angle indicates that the receiving-end voltage lags the source voltage. The model assumes a lossless line and constant power demand; it does not establish dynamic stability.\n"
+
+    with (ROOT / "numerical.md").open("a", encoding="utf-8") as file:
+        file.write(extra)
+
     body='''## Data and task
 Arzamasov, V. (2018). [Electrical Grid Stability Simulated Data](https://doi.org/10.24432/C5PG66). UCI Machine Learning Repository. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data describe a simulated four-node grid, not field measurements.
 

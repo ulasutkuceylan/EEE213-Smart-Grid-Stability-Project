@@ -67,3 +67,40 @@ Eliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the h
 ![Residual convergence](figures/convergence.png)
 
 Newton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.
+
+## Finite-difference Jacobian check
+The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).
+
+| Quantity | Value |
+|---|---|
+| Angle perturbation (rad) | 1e-06 |
+| Voltage perturbation (p.u.) | 1e-06 |
+
+### Initial guess
+| Quantity | Value |
+|---|---|
+| max_angle_column_error_pu_per_rad | 1.63780101e-11 |
+| max_voltage_column_error_pu_per_pu | 7.18891613e-11 |
+
+### Verified solution
+| Quantity | Value |
+|---|---|
+| max_angle_column_error_pu_per_rad | 1.44407375e-10 |
+| max_voltage_column_error_pu_per_pu | 1.6957924e-10 |
+
+## Iteration history
+| Iteration (count) | Newton residual (p.u.) | Broyden residual (p.u.) |
+|---|---:|---:|
+| 0 | 0.8 | 0.8 |
+| 1 | 0.14768208 | 0.14768208 |
+| 2 | 0.0270650752 | 0.0646067136 |
+| 3 | 0.00286698294 | 0.0144168669 |
+| 4 | 4.78239389e-05 | 0.00321731484 |
+| 5 | 1.30321983e-08 | 0.000166456289 |
+| 6 | 9.99200722e-16 | 9.2417102e-07 |
+| 7 | N/A | 9.47166251e-08 |
+| 8 | N/A | 1.98906738e-08 |
+| 9 | N/A | 3.03340686e-12 |
+
+## Physical interpretation
+The receiving-end voltage is below the source voltage, indicating a substantial voltage drop. The negative phase angle indicates that the receiving-end voltage lags the source voltage. The model assumes a lossless line and constant power demand; it does not establish dynamic stability.

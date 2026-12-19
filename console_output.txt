@@ -58,7 +58,73 @@
         1.989067383023624e-08,
         3.033406859032084e-12
       ]
-    }
+    },
+    "finite_difference_check": {
+      "angle_step_rad": 1e-06,
+      "voltage_step_pu": 1e-06,
+      "checks": {
+        "Initial guess": {
+          "max_angle_column_error_pu_per_rad": 1.637801005927031e-11,
+          "max_voltage_column_error_pu_per_pu": 7.188916129052814e-11
+        },
+        "Verified solution": {
+          "max_angle_column_error_pu_per_rad": 1.4440737494680889e-10,
+          "max_voltage_column_error_pu_per_pu": 1.6957923953953014e-10
+        }
+      }
+    },
+    "iteration_table": [
+      {
+        "iteration_count": 0,
+        "Newton\u2013Raphson": 0.8,
+        "Broyden": 0.8
+      },
+      {
+        "iteration_count": 1,
+        "Newton\u2013Raphson": 0.14768208021863016,
+        "Broyden": 0.14768208021863016
+      },
+      {
+        "iteration_count": 2,
+        "Newton\u2013Raphson": 0.02706507520403273,
+        "Broyden": 0.06460671358650216
+      },
+      {
+        "iteration_count": 3,
+        "Newton\u2013Raphson": 0.0028669829434884164,
+        "Broyden": 0.014416866909434944
+      },
+      {
+        "iteration_count": 4,
+        "Newton\u2013Raphson": 4.782393892432957e-05,
+        "Broyden": 0.003217314844070396
+      },
+      {
+        "iteration_count": 5,
+        "Newton\u2013Raphson": 1.303219832049507e-08,
+        "Broyden": 0.00016645628940037405
+      },
+      {
+        "iteration_count": 6,
+        "Newton\u2013Raphson": 9.992007221626409e-16,
+        "Broyden": 9.241710204888065e-07
+      },
+      {
+        "iteration_count": 7,
+        "Newton\u2013Raphson": null,
+        "Broyden": 9.471662509863421e-08
+      },
+      {
+        "iteration_count": 8,
+        "Newton\u2013Raphson": null,
+        "Broyden": 1.989067383023624e-08
+      },
+      {
+        "iteration_count": 9,
+        "Newton\u2013Raphson": null,
+        "Broyden": 3.033406859032084e-12
+      }
+    ]
   },
   "machine_learning": {
     "data": {
