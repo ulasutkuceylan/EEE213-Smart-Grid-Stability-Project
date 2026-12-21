@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title | default: site.title | escape }}</title>
+  <meta name="description" content="EEE213 numerical power-flow analysis and machine-learning comparison for simulated grid stability.">
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #182c3b;
+  --subtle: #486172;
+  --teal: #087f86;
+  --deep: #0b2939;
+  --paper: #f6f8fa;
+  --line: #d9e4e7;
+  --mint: #e7f4f3;
+  --white: #ffffff;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; background: var(--paper); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); font-size: 16px; line-height: 1.68; }
+a { color: #086a73; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: #03464d; }
+a:focus-visible { outline: 3px solid #d18a24; outline-offset: 4px; border-radius: 3px; }
+.skip-link { position: absolute; left: 14px; top: -60px; background: white; padding: 10px 16px; z-index: 9; }
+.skip-link:focus { top: 8px; }
+.site-header { background: var(--deep); border-bottom: 4px solid #14a1a5; }
+.header-inner, .footer-inner { max-width: 1120px; margin: auto; padding: 17px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.brand, .repo-link { color: white; text-decoration: none; font-size: .9rem; font-weight: 650; }
+.brand { display: inline-flex; align-items: center; gap: 12px; letter-spacing: .01em; }
+.brand:hover, .repo-link:hover { color: #aee6e2; }
+.brand-mark { background: #0a737b; color: #fff; display: grid; place-items: center; font-size: 2rem; line-height: 1; width: 36px; height: 36px; border-radius: 7px; }
+.brand-name { font-weight: 400; color: #b9d5d9; margin-left: 8px; }
+.main-content { max-width: 1120px; margin: 0 auto; background: var(--white); padding: 38px 42px 50px; min-height: 80vh; }
+.main-content > h1 { font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -.042em; line-height: 1.15; margin: 4px 0 18px; color: var(--deep); max-width: 1000px; }
+.main-content > h1 + p { padding: 13px 16px; margin: 0 0 30px; border: 1px solid var(--line); background: #f0f5f5; border-radius: 8px; color: #829396; font-weight: 600; line-height: 2; }
+.main-content > h1 + p a { margin: 0 5px; text-decoration: none; color: #0b6069; }
+.main-content > h1 + p a:hover { text-decoration: underline; }
+h2 { font-size: 1.48rem; line-height: 1.28; color: var(--deep); margin: 42px 0 15px; padding: 0 0 11px; border-bottom: 2px solid var(--line); letter-spacing: -.025em; }
+h3 { font-size: 1.16rem; margin: 24px 0 10px; color: #15545f; }
+p, ul, ol { margin: 10px 0 16px; }
+li { margin: 6px 0; }
+strong { color: #0b5966; }
+.jump-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 13px; border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 32px; }
+.jump-links strong { font-size: .82rem; text-transform: uppercase; letter-spacing: .045em; color: var(--subtle); margin: 0 8px 0 2px; }
+.jump-links a { border: 1px solid #cee2e4; border-radius: 5px; padding: 4px 10px; text-decoration: none; background: #edf6f6; font-size: .86rem; }
+.jump-links a:hover { background: #d5eeee; }
+.project-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 18px 0 10px; }
+.project-card { display: flex; flex-direction: column; justify-content: space-between; padding: 22px; border: 1px solid #cbdfe2; border-top: 4px solid var(--teal); border-radius: 8px; text-decoration: none; background: #f4f9f9; min-height: 112px; transition: background .15s; }
+.project-card:hover { background: #e3f1f0; }
+.project-card strong { font-size: 1.18rem; color: #124754; }
+.project-card strong::after { content: " ↗"; color: var(--teal); }
+.project-card span { color: var(--subtle); margin-top: 6px; font-size: .95rem; }
+table { width: 100%; margin: 17px 0 25px; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 8px; font-size: .92rem; line-height: 1.45; overflow: hidden; font-variant-numeric: tabular-nums; }
+th, td { padding: 11px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { color: white; background: #164757; font-weight: 650; }
+td { color: var(--ink); }
+tr:nth-child(even) td { background: #f3f7f8; }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 550; max-width: 360px; }
+td strong { display: inline-block; color: #075d63; background: #d8eeeb; padding: 3px 7px; border-radius: 4px; font-weight: 750; }
+th[align="right"], td[align="right"] { text-align: right; }
+code, pre { font-family: ui-monospace, "Cascadia Code", "Consolas", monospace; font-size: .94em; }
+code { background: #eef4f5; border-radius: 4px; padding: 3px 6px; overflow-wrap: anywhere; font-weight: 500; color: #163a49; }
+pre { background: #102d3c; color: #f5fafb; border-radius: 8px; padding: 20px 22px; overflow: auto; margin: 18px 0; line-height: 1.65; }
+pre code { color: inherit; background: transparent; padding: 0; overflow-wrap: normal; }
+.main-content img { max-width: 100%; height: auto; display: block; margin: 22px auto 8px; border: 1px solid var(--line); padding: 12px; border-radius: 8px; background: white; }
+.main-content p:has(> em:only-child) { padding: 11px 16px; border-left: 4px solid var(--teal); background: var(--mint); color: #315b61; margin-bottom: 29px; }
+.main-content p:has(> em:only-child) em { font-style: normal; font-size: .93rem; }
+.site-footer { background: var(--deep); color: #c3d8dc; font-size: .85rem; }
+.site-footer a { color: white; }
+@media (max-width: 700px) {
+  .header-inner, .footer-inner { padding: 13px 20px; }
+  .brand-name { display: none; }
+  .repo-link { font-size: .77rem; }
+  .main-content { padding: 26px 18px 34px; }
+  .project-grid { grid-template-columns: 1fr; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  th, td { padding: 9px 11px; min-width: 90px; }
+  .main-content > h1 + p { padding: 11px; }
+  .main-content img { padding: 5px; }
+}
+@media print {
+  body, .main-content { background: white; }
+  .site-header, .site-footer, .jump-links { display: none; }
+  .main-content { max-width: 100%; padding: 0; }
+  table, img { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">∿</span><span>EEE213 <span class="brand-name">Scientific Programming</span></span></a>
+      <a class="repo-link" href="https://github.com/ulasutkuceylan/EEE213-Smart-Grid-Stability-Project">Source repository <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="content" class="main-content">
+    {{ content }}
+  </main>
+  <footer class="site-footer"><div class="footer-inner"><span>Smart grid stability · EEE213</span><a href="index.html">Project home</a></div></footer>
+</body>
+</html>
