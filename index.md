@@ -8,13 +8,15 @@ title: "Smart Grid Stability Prediction and Nonlinear Numerical Analysis"
 [Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)
 
 ## Numerical abstract
-A lossless AC power-flow problem is solved with Newton–Raphson and Broyden and independently checked with Brent's method. Newton obtains a receiving-end voltage of 0.739007765 p.u. and phase angle -0.447832773 rad.
+A lossless AC power-flow problem is solved with Newton–Raphson and Broyden and independently checked with Brent's method. Newton obtains a receiving-end voltage of 0.739007765 p.u. and phase angle −0.447832773 rad.
 
 ## Machine learning abstract
 The study compares RBF Kernel Ridge, Extra Trees and MLP regressors on the UCI electrical grid stability data. Training-only cross-validation selects Multilayer Perceptron; the lowest observed held-out MAE belongs to Multilayer Perceptron (0.00471150385 s⁻¹). Simulated data cannot establish real-world reliability.
 
 ## Project pages
-- [Numerical study](numerical.html)
-- [Dataset and model comparison](model.html)
-- [Presentation](presentation.html)
-- [Code and reproducibility](code.html)
+<div class="project-grid">
+<a class="project-card" href="numerical.html"><strong>Numerical study</strong><span>AC power flow, solver convergence and independent verification.</span></a>
+<a class="project-card" href="model.html"><strong>Dataset and model comparison</strong><span>Data, trained models, accuracy and diagnostic evidence.</span></a>
+<a class="project-card" href="presentation.html"><strong>Presentation</strong><span>Course slides and final walkthrough.</span></a>
+<a class="project-card" href="code.html"><strong>Code and reproducibility</strong><span>Run commands, source references and AI-use disclosure.</span></a>
+</div>

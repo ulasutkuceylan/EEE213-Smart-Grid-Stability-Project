@@ -35,8 +35,9 @@ python verify_outputs.py
 [7] SciPy Developers, "scipy.optimize.brentq." [Online]. Available: <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html>
 
 ## Software versions
+
 | Quantity | Value |
-|---|---|
+|---|---:|
 | numpy | 2.3.5 |
 | pandas | 2.2.3 |
 | scikit-learn | 1.8.0 |

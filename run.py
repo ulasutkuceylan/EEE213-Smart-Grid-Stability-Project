@@ -247,14 +247,89 @@ def ml():
 
 METRICS=[('CV_MAE_s^-1','Validation MAE (s⁻¹)',min),('MAE_s^-1','Test MAE (s⁻¹)',min),('RMSE_s^-1','Test RMSE (s⁻¹)',min),('R2_dimensionless','Test R² (dimensionless)',max),('CV_MAE_std_s^-1','CV MAE standard deviation (s⁻¹)',min),('near_boundary_MAE_s^-1','Near-boundary MAE (s⁻¹)',min),('false_stable_count','False-stable predictions (count)',min),('balanced_accuracy_dimensionless','Balanced accuracy (dimensionless)',max),('train_MAE_s^-1','Training MAE (s⁻¹)',None),('generalization_gap_s^-1','Test minus training MAE (s⁻¹)',None),('baseline_improvement_percent','Improvement over baseline (%)',max)]
 
+# Presentation formatting only; all values still come from the saved experiment.
+LABELS = {
+    'source_voltage_pu': 'Source voltage E (p.u.)',
+    'line_reactance_pu': 'Line reactance X (p.u.)',
+    'net_active_power_pu': 'Specified active power P (p.u.)',
+    'net_reactive_power_pu': 'Specified reactive power Q (p.u.)',
+    'initial_angle_rad': 'Initial phase angle (rad)',
+    'initial_voltage_pu': 'Initial voltage (p.u.)',
+    'tolerance_pu': 'Convergence tolerance (p.u.)',
+    'iteration_limit_count': 'Iteration limit (count)',
+    'voltage_pu': 'Receiving voltage (p.u.)',
+    'angle_rad': 'Phase angle (rad)',
+    'angle_deg': 'Phase angle (°)',
+    'iterations_count': 'Iterations (count)',
+    'residual_pu': 'Final residual (p.u.)',
+    'voltage_check_abs_pu': 'Absolute voltage difference vs. Brent (p.u.)',
+    'angle_check_abs_rad': 'Absolute angle difference vs. Brent (rad)',
+    'max_angle_column_error_pu_per_rad': 'Maximum angle-column error (p.u./rad)',
+    'max_voltage_column_error_pu_per_pu': 'Maximum voltage-column error (p.u./p.u.)',
+    'raw_rows_count': 'Dataset rows (count)',
+    'raw_columns_count': 'Dataset columns (count)',
+    'duplicate_rows_count': 'Duplicate rows (count)',
+    'removed_feature_duplicates_count': 'Removed feature duplicates (count)',
+    'missing_cells_count': 'Missing cells (count)',
+    'feature_count': 'Input features (count)',
+    'features': 'Input variables',
+    'train_count': 'Training samples (count)',
+    'test_count': 'Test samples (count)',
+    'near_boundary_count': 'Near-boundary test samples (count)',
+    'near_boundary_threshold_s^-1': 'Near-boundary threshold (s⁻¹)',
+    'seed_dimensionless': 'Random seed (dimensionless)',
+    'folds_count': 'Cross-validation folds (count)',
+    'sha256': 'Dataset SHA-256 checksum',
+    'candidate_count': 'Hyperparameter candidates (count)',
+    'MAE_s^-1': 'Test MAE (s⁻¹)',
+    'RMSE_s^-1': 'Test RMSE (s⁻¹)',
+    'R2_dimensionless': 'Test R² (dimensionless)',
+    'train_MAE_s^-1': 'Training MAE (s⁻¹)',
+    'near_boundary_MAE_s^-1': 'Near-boundary MAE (s⁻¹)',
+    'balanced_accuracy_dimensionless': 'Balanced accuracy (dimensionless)',
+    'false_stable_count': 'False-stable predictions (count)',
+    'unstable_recall_dimensionless': 'Unstable recall (dimensionless)',
+    'CV_MAE_s^-1': 'CV mean MAE (s⁻¹)',
+    'CV_MAE_std_s^-1': 'CV MAE standard deviation (s⁻¹)',
+    'mean_error_s^-1': 'Mean prediction error (s⁻¹)',
+    'median_error_s^-1': 'Median prediction error (s⁻¹)',
+    'error_sd_s^-1': 'Prediction error standard deviation (s⁻¹)',
+    'error_5th_percentile_s^-1': '5th percentile (s⁻¹)',
+    'error_95th_percentile_s^-1': '95th percentile (s⁻¹)',
+    'correlation_with_predictions_dimensionless': 'Correlation with predictions (dimensionless)',
+    'alpha': 'Regularization α (dimensionless)',
+    'gamma': 'RBF kernel γ (dimensionless)',
+    'max_features': 'Maximum feature fraction (dimensionless)',
+    'min_samples_leaf': 'Minimum leaf samples (count)',
+    'hidden_layer_sizes': 'Hidden-layer neurons (counts)',
+}
+
 def fmt(v):
     if v is None: return 'N/A'
-    if isinstance(v,float): return f'{v:.9g}'
-    if isinstance(v,(list,dict,tuple)): return '`'+json.dumps(v)+'`'
+    if isinstance(v,float):
+        val=f'{v:.9g}'
+        if 'e' in val:
+            mantissa, exponent=val.split('e')
+            exp=str(int(exponent)).translate(str.maketrans('-0123456789','⁻⁰¹²³⁴⁵⁶⁷⁸⁹'))
+            return mantissa.replace('-', '−') + ' × 10' + exp
+        return val.replace('-', '−')
+    if isinstance(v,int): return f'{v:,}'
+    if isinstance(v,(list,tuple)): return ', '.join(fmt(x) for x in v)
     return str(v)
 
-def kv(d):
-    return '| Quantity | Value |\n|---|---|\n'+''.join(f'| {k} | {fmt(v)} |\n' for k,v in d.items())
+def display_label(k):
+    return LABELS.get(k, k)
+
+def kv(d, value_heading='Value'):
+    return '| Quantity | '+value_heading+' |\n|---|---:|\n'+''.join(f'| {display_label(k)} | {fmt(v)} |\n' for k,v in d.items())
+
+def reorder_sections(body, order):
+    import re
+    parts=re.split(r'(?m)(?=^## )',body)
+    sections={part.splitlines()[0][3:]:part for part in parts if part.startswith('## ')}
+    if set(sections) != set(order):
+        return body
+    return '\n\n'.join(sections[name].rstrip() for name in order)+'\n'
 
 def page(name,title,body):
     captions = {
@@ -267,6 +342,13 @@ def page(name,title,body):
         "residual_analysis": "The selected model has a small mean prediction error and little linear association between residuals and predicted values."
     }
 
+    if name == 'index.md':
+        body=body.replace('- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)', '''<div class="project-grid">
+<a class="project-card" href="numerical.html"><strong>Numerical study</strong><span>AC power flow, solver convergence and independent verification.</span></a>
+<a class="project-card" href="model.html"><strong>Dataset and model comparison</strong><span>Data, trained models, accuracy and diagnostic evidence.</span></a>
+<a class="project-card" href="presentation.html"><strong>Presentation</strong><span>Course slides and final walkthrough.</span></a>
+<a class="project-card" href="code.html"><strong>Code and reproducibility</strong><span>Run commands, source references and AI-use disclosure.</span></a>
+</div>''')
     lines = []
     for line in body.splitlines():
         lines.append(line)
@@ -279,13 +361,23 @@ def page(name,title,body):
         before, _, rest = body.partition("\n## AI use\n")
         ai, _, software = rest.partition("\n## Software versions\n")
         body = before.rstrip() + "\n\n## Software versions\n" + software.strip() + "\n\n## AI use\n" + ai.strip()
-    nav='[Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)'
+    nav='[Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)'.strip()
+    if name in ('numerical.md','model.md'):
+        links = {
+            'numerical.md': [('Problem and equations','problem-and-equations'),('Solver comparison','solver-comparison'),('Newton–Raphson','newtonraphson'),('Broyden','broyden'),('Independent verification','independent-verification'),('Iteration history','iteration-history')],
+            'model.md': [('Data and task','data-and-task'),('Dataset audit','dataset-audit'),('Models and validation','models-and-validation'),('Selected hyperparameters','selected-hyperparameters'),('Unified model comparison','unified-model-comparison'),('Learning curve','learning-curve'),('Quantitative residual analysis','quantitative-residual-analysis'),('Permutation importance','permutation-importance-for-the-cv-selected-model')]
+        }[name]
+        nav += '\n\n<div class="jump-links"><strong>On this page</strong>' + ''.join(f'<a href="#{anchor}">{label}</a>' for label,anchor in links) + '</div>' 
     (ROOT/name).write_text(f'---\nlayout: default\ntitle: "{title}"\n---\n\n# {title}\n\n{nav}\n\n{body}\n',encoding='utf-8')
 
 def site(r):
     n=r['numerical']; m=r.get('machine_learning'); a=n['solvers']['Newton–Raphson']; b=n['solvers']['Broyden']
     ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The study compares RBF Kernel Ridge, Extra Trees and MLP regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). Simulated data cannot establish real-world reliability."
     page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow problem is solved with Newton–Raphson and Broyden and independently checked with Brent's method. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
+    solver_comparison = '\n## Solver comparison\n\n| Result | Newton–Raphson | Broyden |\n|---|---:|---:|\n'
+    for key in ('voltage_pu','angle_deg','iterations_count','residual_pu','voltage_check_abs_pu'):
+        solver_comparison += f'| {display_label(key)} | {fmt(a[key])} | {fmt(b[key])} |\n'
+    solver_comparison += '\nBoth methods reach the same operating point within the specified tolerance; Newton requires fewer iterations in this experiment.\n'
     page('numerical.md','Nonlinear AC power flow',"""## Problem and equations
 A lossless two-bus AC network is considered separately from the delayed-control dataset. The unknowns are receiving-end angle δ and voltage V. P and Q are signed net injections. Per-unit quantities are dimensionless.
 
@@ -300,7 +392,7 @@ The analytical Jacobian is obtained by differentiating with respect to δ and V:
 Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jacobian and applies `B_new = B + (y − Bs)sᵀ/(sᵀs)` where s is the step and y is the change in residual. The stopping criterion is the infinity norm of the residual.
 
 ## Inputs
-"""+kv(n['inputs'])+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"\n## Independent verification\nEliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.\n\n"+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
+"""+kv(n['inputs'])+solver_comparison+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"\n## Independent verification\nEliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.\n\n"+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
 
     extra = "\n## Finite-difference Jacobian check\n"
     extra += "The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).\n\n"
@@ -336,18 +428,22 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
             unit='s' if c.startswith('tau') else 's⁻²' if c.startswith('p') else 's⁻¹'
             body+='| '+' | '.join([c,unit,*[fmt(v) for v in d.values()]])+' |\n'
         body+='\n## Held-out and validation comparison\n| Metric | '+' | '.join(m['models'])+' |\n|---|'+'---:|'*len(m['models'])+'\n'
-        for key,label,_ in METRICS: body+='| '+label+' | '+' | '.join(fmt(v[key]) for v in m['models'].values())+' |\n'
+        for key,label,direction in METRICS:
+            values=[v[key] for v in m['models'].values()]
+            best=direction(values) if direction else None
+            body+='| '+label+' | '+' | '.join('**'+fmt(v)+'**' if best is not None and v==best else fmt(v) for v in values)+' |\n'
+        body+='\nBold entries mark the best observed value among trained models for metrics with a preferred direction.\n' 
         body+='\n## Selected hyperparameters\n'
-        for name,v in m['models'].items(): body+=f'\n### {name}\n'+kv({'candidate_count':v['candidate_count'],'best_parameters':v['best_parameters']})
+        for name,v in m['models'].items(): body+=f'\n### {name}\n'+kv({'candidate_count':v['candidate_count'], **{key.split('__')[-1]: value for key,value in v['best_parameters'].items()}})
         body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])+'\n## Evidence-based comparison\n'
         body+=f"Selected by training-only CV: **{m['selected_by_CV_MAE']}**. Lowest observed test MAE: **{m['lowest_test_MAE']}**. A different test winner is possible; do not retune using the test set.\n\n"
         for key,label,direction in METRICS:
             vals={k:v[key] for k,v in m['models'].items() if v[key] is not None}
             if direction and vals:
                 val=direction(vals.values()); leaders=', '.join(k for k,v in vals.items() if v==val)
-                body+=f'- {label}: best observed {leaders}, {fmt(val)}. '+ '; '.join(f'{k}: {fmt(v)}' for k,v in vals.items())+'.\n'
+                body+=f'- **{label}:** {leaders} — {fmt(val)} (best observed).\n'
         body+='\nA smaller error gap can indicate less overfitting, but must be considered alongside absolute errors. The comparisons do not establish causal reasons for superiority; investigate smoothness, regularization and feature interactions as hypotheses.\n\n'
-        body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'])+'\nImportance is measured as the increase in MAE (s⁻¹), not causal influence.'
+        body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'], 'MAE increase (s⁻¹)')+'\nImportance is measured as the increase in MAE (s⁻¹), not causal influence.'
         body += '\n## Discussion and conclusion\n\nThe Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R2, and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established.\n\n'
 
         body += "\n## EDA decisions and validation protocol\n\n"
@@ -361,21 +457,21 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         body += "- This rerun retains the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.\n"
 
         body += "\n## Unified model comparison\n"
-        body += "| Model | CV mean MAE (s^-1) | CV SD (s^-1) | Test MAE (s^-1) |\n|---|---:|---:|---:|\n"
+        body += "| Model | CV mean MAE (s⁻¹) | CV SD (s⁻¹) | Test MAE (s⁻¹) |\n|---|---:|---:|---:|\n"
 
         all_models = {"Dummy mean": m["baseline_reference_only"], **m["models"]}
 
         for name, values in all_models.items():
             body += "| " + " | ".join([
-                name,
-                fmt(values["CV_MAE_s^-1"]),
+                ('**'+name+'**' if name==m['selected_by_CV_MAE'] else name),
+                ('**'+fmt(values["CV_MAE_s^-1"])+'**' if name==m['selected_by_CV_MAE'] else fmt(values["CV_MAE_s^-1"])),
                 fmt(values["CV_MAE_std_s^-1"]),
-                fmt(values["MAE_s^-1"])
+                ('**'+fmt(values["MAE_s^-1"])+'**' if name==m['lowest_test_MAE'] else fmt(values["MAE_s^-1"]))
             ]) + " |\n"
 
         body += "\n## Learning curve\n"
         body += "\n![Learning curve](figures/learning_curve.png)\n"
-        body += "\n| Training count | Training MAE (s^-1) | Validation MAE (s^-1) | Validation SD (s^-1) | Gap (s^-1) |\n|---:|---:|---:|---:|---:|\n"
+        body += "\n| Training count | Training MAE (s⁻¹) | Validation MAE (s⁻¹) | Validation SD (s⁻¹) | Gap (s⁻¹) |\n|---:|---:|---:|---:|---:|\n"
 
         for entry in m["learning_curve_diagnostics"]:
             body += "| " + " | ".join(fmt(v) for v in entry.values()) + " |\n"
@@ -388,6 +484,16 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         body += "\n![Residual analysis](figures/residual_analysis.png)\n"
 
     else: body+='**ML results pending: download the original dataset and execute `python run.py`. Do not submit this draft.**'
+    if m:
+        for figure, heading in [('importance','Permutation importance for the CV-selected model'),('residuals','Quantitative residual analysis')]:
+            body=body.replace(f'![{figure}](figures/{figure}.png)\n','')
+            body=body.replace('## '+heading+'\n','## '+heading+'\n\n'+f'![{figure}](figures/{figure}.png)\n\n')
+        body=reorder_sections(body, [
+            'Data and task','Dataset audit','Exploratory statistics',
+            'Models and validation','EDA decisions and validation protocol','Selected hyperparameters',
+            'Unified model comparison','Held-out and validation comparison','Mean baseline',
+            'Evidence-based comparison','Learning curve','Quantitative residual analysis',
+            'Permutation importance for the CV-selected model','Discussion and conclusion'])
     page('model.md','Dataset and machine learning comparison',body)
     page('presentation.md','Presentation', '''## Previous course presentation
 [Week 10 RBF-SVR slides (PDF)](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pdf)
@@ -427,8 +533,31 @@ python verify_outputs.py
 ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
 '''+ '\n## Software versions\n'+kv(r['software']))
 
+    # Kramdown requires clear block boundaries, particularly around tables.
+    for filename in ('index.md','numerical.md','model.md','presentation.md','code.md'):
+        path=ROOT/filename
+        content=path.read_text(encoding='utf-8')
+        lines=content.splitlines()
+        output=[]
+        for line in lines:
+            previous=output[-1] if output else ''
+            if ((line.startswith('|') and not previous.startswith('|')) or
+                (previous.startswith('|') and line and not line.startswith('|')) or
+                (line.startswith('## ') or line.startswith('### '))):
+                if previous: output.append('')
+            output.append(line)
+        path.write_text('\n'.join(output).rstrip()+'\n',encoding='utf-8')
+
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument('--numerical-only',action='store_true'); args=parser.parse_args()
+    parser=argparse.ArgumentParser()
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--numerical-only',action='store_true')
+    mode.add_argument('--site-only',action='store_true',help='Regenerate Markdown pages from saved results without changing the experiment.')
+    args=parser.parse_args()
+    if args.site_only:
+        site(json.loads((ROOT/'results.json').read_text(encoding='utf-8')))
+        print('Site regenerated from saved results.')
+        return
     with threadpool_limits(limits=2):
         result={'numerical':numerical()}
         if not args.numerical_only: result['machine_learning']=ml()
