@@ -124,7 +124,35 @@
         "Newton\u2013Raphson": null,
         "Broyden": 3.0336844147882402e-12
       }
-    ]
+    ],
+    "worked_evidence": {
+      "initial_active_mismatch_pu": 0.8,
+      "initial_reactive_mismatch_pu": 0.3,
+      "initial_analytic_J": [
+        [
+          2.5,
+          0.0
+        ],
+        [
+          0.0,
+          2.5
+        ]
+      ],
+      "first_angle_correction_rad": -0.32,
+      "first_voltage_correction_pu": -0.12,
+      "first_angle_rad": -0.32,
+      "first_voltage_pu": 0.88,
+      "first_residual_pu": 0.14768208021863016,
+      "Brent_lower_u_pu_squared": 0.38,
+      "Brent_upper_u_pu_squared": 2.0,
+      "Brent_lower_polynomial_pu_squared": -0.027599999999999958,
+      "Brent_upper_polynomial_pu_squared": 2.596800000000001,
+      "Brent_u_solution_pu_squared": 0.5461324772583613,
+      "recovered_active_power_pu": -0.8000000000000002,
+      "recovered_reactive_power_pu": -0.3,
+      "voltage_drop_pu": 0.2609922346427195,
+      "voltage_drop_percent_of_source": 26.099223464271947
+    }
   },
   "machine_learning": {
     "data": {
@@ -165,7 +193,8 @@
       "false_stable_count": 0,
       "unstable_recall_dimensionless": 1.0,
       "CV_MAE_s^-1": 0.031224708797010763,
-      "CV_MAE_std_s^-1": 0.000378947893182861
+      "CV_MAE_std_s^-1": 0.000378947893182861,
+      "test_R2_OS_dimensionless": 0.0
     },
     "learning_curve_diagnostics": [
       {
@@ -230,7 +259,8 @@
         "false_stable_count": 25,
         "unstable_recall_dimensionless": 0.9804075235109718,
         "generalization_gap_s^-1": 0.0016447156059170372,
-        "baseline_improvement_percent": 84.84438039961246
+        "baseline_improvement_percent": 84.84438039961246,
+        "test_R2_OS_dimensionless": 0.9604197129587403
       },
       "Extra Trees Regression": {
         "CV_MAE_s^-1": 0.008318243719061568,
@@ -249,7 +279,8 @@
         "false_stable_count": 32,
         "unstable_recall_dimensionless": 0.9749216300940439,
         "generalization_gap_s^-1": 0.008024903073233558,
-        "baseline_improvement_percent": 74.52986816579583
+        "baseline_improvement_percent": 74.52986816579583,
+        "test_R2_OS_dimensionless": 0.9186890102203371
       },
       "Multilayer Perceptron": {
         "CV_MAE_s^-1": 0.004934075507765991,
@@ -271,7 +302,8 @@
         "false_stable_count": 21,
         "unstable_recall_dimensionless": 0.9835423197492164,
         "generalization_gap_s^-1": 0.0018277075131783779,
-        "baseline_improvement_percent": 85.04622134273751
+        "baseline_improvement_percent": 85.04622134273751,
+        "test_R2_OS_dimensionless": 0.9648987841959265
       },
       "Histogram Gradient Boosting": {
         "CV_MAE_s^-1": 0.005904989236759014,
@@ -290,7 +322,8 @@
         "false_stable_count": 45,
         "unstable_recall_dimensionless": 0.9647335423197492,
         "generalization_gap_s^-1": 0.0035388056909288162,
-        "baseline_improvement_percent": 82.12224944815051
+        "baseline_improvement_percent": 82.12224944815051,
+        "test_R2_OS_dimensionless": 0.9585528254121155
       },
       "Gaussian Process Regression": {
         "CV_MAE_s^-1": 0.004791310815345627,
@@ -309,7 +342,8 @@
         "false_stable_count": 21,
         "unstable_recall_dimensionless": 0.9835423197492164,
         "generalization_gap_s^-1": 0.001467702022174732,
-        "baseline_improvement_percent": 85.17495936206856
+        "baseline_improvement_percent": 85.17495936206856,
+        "test_R2_OS_dimensionless": 0.9615141129989754
       }
     },
     "selected_by_CV_MAE": "Gaussian Process Regression",
@@ -400,6 +434,12 @@
         "mean": 0.015730900002765946,
         "correlation_with_stab": 1.0
       }
+    },
+    "metric_definitions": {
+      "test_R2_OS_dimensionless": "1 - SSE_model/SSE_training_mean_dummy on the same test samples; primary table and comparison graph; also MSE skill.",
+      "R2_dimensionless": "Conventional sklearn test-mean R\u00b2 = 1 - SSE_model/SST_test; secondary report for learned models; raw dummy value may be negative.",
+      "MAE_s^-1": "Mean absolute error in original target units; training-only CV MAE selects the model.",
+      "RMSE_s^-1": "Root mean squared error in original target units."
     }
   },
   "software": {

@@ -17,16 +17,58 @@ assert m['data']['train_count']==8000 and m['data']['test_count']==2000
 assert all(v['candidate_count']==4 for v in m['models'].values())
 assert len(m['learning_curve_diagnostics'])==5
 import run
+n=r['numerical']; evidence=run.numerical_evidence(n)
+for k,v in evidence.items():
+    if isinstance(v,list):
+        import numpy as np
+        assert np.allclose(v,n['worked_evidence'][k],rtol=1e-9,atol=1e-12), k
+    else:
+        assert math.isclose(v,n['worked_evidence'][k],rel_tol=1e-9,abs_tol=1e-12),k
+assert evidence['Brent_lower_polynomial_pu_squared']*evidence['Brent_upper_polynomial_pu_squared'] < 0
+assert math.isclose(evidence['recovered_active_power_pu'],n['inputs']['net_active_power_pu'],abs_tol=1e-10)
+assert math.isclose(evidence['recovered_reactive_power_pu'],n['inputs']['net_reactive_power_pu'],abs_tol=1e-10)
+for name,hist in n['residual_history_pu'].items():
+    assert len(hist)==n['solvers'][name]['iterations_count']+1
+    assert hist[-1] == n['solvers'][name]['residual_pu']
+    assert all(v>0 for v in hist)
+    assert math.isclose(hist[1],evidence['first_residual_pu'],abs_tol=1e-12)
+    assert all(v>n['inputs']['tolerance_pu'] for v in hist[:-1])
+for row in n['iteration_table']:
+    for name,hist in n['residual_history_pu'].items():
+        i=row['iteration_count']
+        assert row[name]==(hist[i] if i<len(hist) else None)
+for checks in n['finite_difference_check']['checks'].values():
+    assert max(checks.values())<1e-6
+print('Numerical residual, first-iteration, Brent and Jacobian evidence checks passed.')
 audit=run.dummy_r2_audit(r)
+assert audit['test_stable_count']+audit['test_unstable_count']==m['data']['test_count']
+assert audit['train_stable_count']+audit['train_unstable_count']==m['data']['train_count']
+assert audit['test_near_boundary_count']==m['data']['near_boundary_count']
 assert abs(audit['training_R2_dimensionless'])<1e-12
 assert math.isclose(audit['test_R2_dimensionless'],m['baseline_reference_only']['R2_dimensionless'],abs_tol=1e-10)
-assert run.mse_skill_score(m['baseline_reference_only'],m['baseline_reference_only'])==0
+base=m['baseline_reference_only']
+assert run.mse_skill_score(base,base)==base['test_R2_OS_dimensionless']==0
+assert math.isclose(base['RMSE_s^-1']**2, audit['test_SSE_s^-2']/m['data']['test_count'],abs_tol=1e-12)
+assert 'test_R2_OS_dimensionless' in m['metric_definitions'] and 'R2_dimensionless' in m['metric_definitions']
 for name,v in m['models'].items():
     assert all(math.isfinite(v[k]) for k in ('MAE_s^-1','RMSE_s^-1','R2_dimensionless','CV_MAE_s^-1'))
     assert math.isclose(v['R2_dimensionless'],1-v['RMSE_s^-1']**2*m['data']['test_count']/audit['test_SST_s^-2'],abs_tol=1e-10),name
     assert math.isclose(run.mse_skill_score(v,m['baseline_reference_only']),1-v['RMSE_s^-1']**2/audit['test_SSE_s^-2']*m['data']['test_count'],abs_tol=1e-10),name
-    assert 0 <= run.mse_skill_score(v,m['baseline_reference_only']) <= 1, name
+    assert math.isclose(v['test_R2_OS_dimensionless'],run.mse_skill_score(v,base),abs_tol=1e-12),name
+    assert 0 <= v['test_R2_OS_dimensionless'] <= 1, name
+    assert 0 <= v['MAE_s^-1'] <= v['RMSE_s^-1'],name
+    assert math.isclose(v['generalization_gap_s^-1'],v['MAE_s^-1']-v['train_MAE_s^-1'],abs_tol=1e-12),name
+    assert math.isclose(v['baseline_improvement_percent'],100*(1-v['MAE_s^-1']/base['MAE_s^-1']),abs_tol=1e-10),name
+    assert v['false_stable_count']<=audit['test_unstable_count']
+    assert math.isclose(v['unstable_recall_dimensionless'],1-v['false_stable_count']/audit['test_unstable_count'],abs_tol=1e-12),name
     assert 0 <= v['R2_dimensionless'] <= 1, name
+for x in m['learning_curve_diagnostics']:
+    assert math.isclose(x['gap_s^-1'],x['validation_MAE_s^-1']-x['training_MAE_s^-1'],abs_tol=1e-12)
+rd=m['residual_diagnostics']; chosen=m['models'][m['selected_by_CV_MAE']]
+assert math.isclose(chosen['RMSE_s^-1']**2,rd['mean_error_s^-1']**2+rd['error_sd_s^-1']**2,abs_tol=1e-12)
+assert set(m['permutation_importance_s^-1'])==set(m['data']['features'])
+assert max(m['models'],key=lambda k:m['models'][k]['test_R2_OS_dimensionless'])==min(m['models'],key=lambda k:m['models'][k]['RMSE_s^-1'])
+print('Model ranking, both R² definitions, error and diagnostic identities passed.')
 print(f"Verified models: {len(m['models'])}; dummy benchmark-relative test R²_OS = {run.mse_skill_score(m['baseline_reference_only'],m['baseline_reference_only']):.1f}.")
 if '--reproduce' in sys.argv:
     subprocess.run([sys.executable,str(root/'run.py')],check=True)
@@ -35,9 +77,14 @@ if '--reproduce' in sys.argv:
     assert new['machine_learning']['selected_by_CV_MAE']==m['selected_by_CV_MAE']
     for name,v in {'Dummy mean':m['baseline_reference_only'],**m['models']}.items():
         candidate=new['machine_learning']['baseline_reference_only'] if name=='Dummy mean' else new['machine_learning']['models'][name]
-        for key in ('MAE_s^-1','RMSE_s^-1','R2_dimensionless','CV_MAE_s^-1'):
+        for key in ('MAE_s^-1','RMSE_s^-1','R2_dimensionless','test_R2_OS_dimensionless','CV_MAE_s^-1'):
             assert math.isclose(v[key],candidate[key],rel_tol=1e-5,abs_tol=1e-8),(name,key)
-    print('Fresh rerun metric comparison passed.')
+    for name,row in n['solvers'].items():
+        updated=new['numerical']['solvers'][name]
+        assert updated['iterations_count']==row['iterations_count']
+        for key in ('voltage_pu','angle_rad'):
+            assert math.isclose(updated[key],row[key],rel_tol=1e-9,abs_tol=1e-10),(name,key)
+    print('Full rerun numerical and ML metric comparison passed.')
 if '--check-site' in sys.argv:
     import shutil, tempfile
     import run
@@ -52,5 +99,11 @@ if '--check-site' in sys.argv:
                 assert (root/page).read_text(encoding='utf-8') == (run.ROOT/page).read_text(encoding='utf-8'), page
         finally:
             run.ROOT = original_root
-    print(f'Generated site page checks passed: {len(pages)} pages.')
+    from PIL import Image
+    figures=('convergence.png','mae.png','predictions.png','learning_curve.png','residuals.png','residual_analysis.png','importance.png')
+    for name in figures:
+        with Image.open(root/'figures'/name) as im:
+            assert im.format=='PNG' and min(im.size)>0
+            im.verify()
+    print(f'Generated site page checks passed: {len(pages)} pages; valid figure files: {len(figures)}.')
 print('Saved result checks passed.')
