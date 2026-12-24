@@ -46,7 +46,7 @@ The original CSV is retained under its attribution licence; all preprocessing oc
 | Near-boundary threshold (s⁻¹) | 0.01 |
 | Random seed (dimensionless) | 42 |
 | Cross-validation folds (count) | 5 |
-| Recorded experiment CSV SHA-256 (raw file bytes) | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
+| Recorded experiment CSV SHA-256 (raw file bytes) | 02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255 |
 
 The CSV in Git uses LF line endings, while the original Windows execution used CRLF line endings. The raw checksum recorded by an experiment can depend on its checkout environment. The two canonical byte-level checksums differ only by line endings, and the recorded checksum must match one of them before recomputing the baseline.
 
@@ -76,9 +76,24 @@ The CSV in Git uses LF line endings, while the original Windows execution used C
 - **Kernel Ridge Regression (KRR):** learns a regularized weighted combination of similarities, with the radial basis function (RBF) kernel. Alpha controls regularization and gamma controls the kernel's response to distance. The kernel is applied to standardized inputs.
 - **Extra Trees:** averages randomized regression trees; feature selection and randomly generated split thresholds introduce diversity. Its predictions are averages of the constituent tree predictions. The leaf-size setting limits leaf complexity.
 - **Multilayer Perceptron (MLP):** a feedforward neural network with ReLU hidden activations, a linear regression output, Adam optimization, L2 regularization and early stopping. It learns nonlinear feature interactions.
+- **Histogram Gradient Boosting (HGB):** fits an additive sequence of trees to improve the current prediction. Histogram binning reduces split-search cost; each new tree corrects the previous ensemble's loss gradient (residual for squared loss). Learning rate controls update size, maximum leaf nodes controls tree complexity. Unlike Extra Trees, the trees are trained sequentially, not independently averaged.
+- **Gaussian Process Regression (GPR):** places a Gaussian process prior on the latent target function. The Matérn covariance captures smooth nonlinear dependencies between standardized inputs. The grid tunes the covariance length scale and diagonal noise parameter; the internal kernel optimizer is disabled so the same training-only CV protocol selects these values. The posterior mean is calculated using a Cholesky solve, without explicit matrix inversion. GPR offers model-based posterior uncertainty in principle, but this study compares point predictions and does not claim calibrated uncertainty.
 - **Dummy mean:** predicts the training-target mean for every sample. It has no tuned settings and is a reference, not an additional trained nonlinear model.
 
-KRR and MLP scale both input features and the target within each fit; predictions are inverse-transformed before scoring in the original target unit. Extra Trees uses a pipeline without scaling. The split is stratified by the target sign; the CV splitter is shuffled KFold (not stratified KFold). Each candidate uses the same training folds and mean absolute error. Hyperparameters are selected by the lowest mean CV MAE, never by test MAE. After the search, the best settings are refitted on the training data and the test predictions are evaluated. See [run.py](run.py) for complete search grids and fixed settings.
+KRR, MLP and GPR scale both input features and the target within each fit; predictions are inverse-transformed before scoring in the original target unit. Extra Trees and HGB use pipelines without scaling. The split is stratified by the target sign; the CV splitter is shuffled KFold (not stratified KFold). Each candidate uses the same training folds and mean absolute error. Hyperparameters are selected by the lowest mean CV MAE, never by test MAE. After the search, the best settings are refitted on the training data and the test predictions are evaluated. See [run.py](run.py) for complete search grids and fixed settings.
+
+
+### How the approaches differ
+
+| Method | Core prediction rule | What it can learn / practical limitation |
+|---|---|---|
+| Kernel Ridge | k(x,X)(K + αI)⁻¹y | Smooth similarity-based response; dense kernel matrix |
+| Extra Trees | Average of randomized tree predictions | Nonlinear interactions; piecewise predictions and variance |
+| Multilayer Perceptron | Composition of affine layers and nonlinear activations | Distributed nonlinear features; tuning and optimization sensitivity |
+| Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
+| Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
+
+KRR and GPR have related kernel-matrix prediction equations but different modeling interpretations: the former solves a regularized regression objective, while the latter defines a prior and posterior distribution. The shared algebra is intentional, and their kernels and hyperparameters differ. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 ## EDA decisions and validation protocol
 
@@ -86,10 +101,10 @@ KRR and MLP scale both input features and the target within each fit; prediction
 - Identical feature-vector duplicates were checked before splitting.
 - The redundant p1 feature was removed because power parameters sum to zero.
 - The target-derived stabf feature was excluded to prevent leakage.
-- Kernel Ridge and MLP use input and target scaling within the fitting procedure; Extra Trees uses a pipeline without scaling.
+- Kernel Ridge, MLP and Gaussian Process use input and target scaling within each fit; Extra Trees and Histogram Gradient Boosting use pipelines without scaling.
 - A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.
 - The exploratory statistics summarize the full retained dataset descriptively; they are not fitted transformations or model selection scores. The same shuffled training-only KFold folds and MAE score apply to the dummy and all trained models. The displayed CV standard deviation describes fold-to-fold variability, not a confidence interval.
-- The reported rerun retained the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.
+- The instructor requested an expanded comparison after the original presentation. The original three model grids and the dataset split are unchanged; the new models and their grids were fixed before the expanded run. All five models were refit and evaluated under the same protocol. The original test outcomes had been observed previously; this reused holdout is not a new independent test.
 
 ## Selected hyperparameters
 
@@ -117,18 +132,71 @@ KRR and MLP scale both input features and the target within each fit; prediction
 | Regularization α (dimensionless) | 0.0001 |
 | Hidden-layer neurons (counts) | 128, 64 |
 
+### Histogram Gradient Boosting
+
+| Quantity | Value |
+|---|---:|
+| Hyperparameter candidates (count) | 4 |
+| Boosting learning rate (dimensionless) | 0.1 |
+| Maximum leaf nodes per tree (count) | 31 |
+
+### Gaussian Process Regression
+
+| Quantity | Value |
+|---|---:|
+| Hyperparameter candidates (count) | 4 |
+| Matérn length scale (standardized-input units; dimensionless) | 5 |
+| Gaussian Process diagonal noise variance α (standardized-target units squared; dimensionless) | 0.03 |
+
+**Search grids (training CV only):**
+
+| Model | Parameter | Candidate values |
+|---|---|---|
+| Kernel Ridge Regression | Regularization α (dimensionless) | 0.01; 0.1 |
+| Kernel Ridge Regression | RBF kernel γ (dimensionless) | 0.02; 0.1 |
+| Extra Trees Regression | Maximum feature fraction (dimensionless) | 0.7; 1 |
+| Extra Trees Regression | Minimum leaf samples (count) | 1; 3 |
+| Multilayer Perceptron | Hidden-layer neurons (counts) | (64, 32); (128, 64) |
+| Multilayer Perceptron | Regularization α (dimensionless) | 0.0001; 0.001 |
+| Histogram Gradient Boosting | Boosting learning rate (dimensionless) | 0.05; 0.1 |
+| Histogram Gradient Boosting | Maximum leaf nodes per tree (count) | 15; 31 |
+| Gaussian Process Regression | Matérn length scale (standardized-input units; dimensionless) | 2; 5 |
+| Gaussian Process Regression | Gaussian Process diagonal noise variance α (standardized-target units squared; dimensionless) | 0.001; 0.03 |
+
+Additional fixed settings for the new methods (not tuned on the test set):
+
+**Histogram Gradient Boosting**
+
+| Quantity | Value |
+|---|---:|
+| Maximum boosting iterations (count) | 400 |
+| Minimum leaf samples (count) | 20 |
+| L2 regularization (dimensionless) | 0.1 |
+| Early stopping enabled | No |
+
+**Gaussian Process Regression**
+
+| Quantity | Value |
+|---|---:|
+| Matérn smoothness ν (dimensionless) | 2.5 |
+| Internal kernel optimizer | None (grid-selected) |
+
 ## Unified model comparison
 
-| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R² ↑ (dimensionless) |
-|---|---:|---:|---:|---:|---:|
-| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | −0.0000389243 |
-| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.9604181723 |
-| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186858453 |
-| **Multilayer Perceptron** | **0.00493407551** | 5.38996764 × 10⁻⁵ | **0.00471150385** | 0.00698872088 | 0.9648974179 |
+| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R² ↑ (dimensionless) | MSE skill vs dummy ↑ (dimensionless) |
+|---|---:|---:|---:|---:|---:|---:|
+| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | −0.0000389243 | 0 |
+| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.9604181723 | 0.960419713 |
+| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186858453 | 0.9186890102 |
+| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648974179 | 0.9648987842 |
+| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585512121 | 0.9585528254 |
+| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961512615 | 0.961514113 |
 
 This is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
-**Important: Which definition of R² is used?** All three trained models have test R² between zero and one. The mean-only dummy is not a fourth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage.
+**Two different reference scores:** The standard held-out R² uses the mean of observed test targets in SST. The additional MSE skill score uses the fitted training-mean dummy's test MSE as its denominator. The dummy is exactly zero on the latter score by definition. A positive skill score means improvement over the actual dummy; a negative skill score would mean worse squared error than that dummy. Neither score is a classification-accuracy percentage. We do not replace the standard R² with the skill score.
+
+**Important: Which definition of R² is used?** The table reports predictive R² for the five fitted models. The mean-only dummy is a reference, not a sixth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage. The fact that R² is just below zero does not establish performance worse than random guessing. The sign-based classification diagnostic, balanced accuracy, is a different quantity.
 
 ## Understanding the metrics
 
@@ -139,6 +207,7 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 | MAE (s⁻¹) | Σ abs(ŷ − y) / n | Average size of absolute prediction errors; lower is better. Primary selection metric. |
 | RMSE (s⁻¹) | √(Σ(ŷ − y)² / n) | Penalizes larger errors more strongly; lower is better. |
 | R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
+| MSE skill vs dummy (dimensionless) | 1 − model test MSE / dummy test MSE | Measures squared-error reduction relative to the real training-mean dummy; dummy = 0. This is a separately named baseline-relative score, not standard test R². |
 | CV mean MAE / SD (s⁻¹) | Mean and population standard deviation of the fold MAEs | Mean is the selection metric; SD indicates variability across folds. |
 | Near-boundary MAE (s⁻¹) | MAE restricted to actual targets whose absolute value is within the stated threshold | Small errors near the stability boundary matter because they may reverse the predicted sign. |
 | Balanced accuracy (dimensionless) | Average of stable-class recall and unstable-class recall | Sign-based secondary classification diagnostic, not the regression training objective. |
@@ -153,19 +222,19 @@ See also the [R² metric documentation for the installed scikit-learn release](h
 
 ## Held-out and validation comparison
 
-| Metric | Kernel Ridge Regression | Extra Trees Regression | Multilayer Perceptron |
-|---|---:|---:|---:|
-| Validation MAE (s⁻¹) | 0.00493712508 | 0.00831824372 | **0.00493407551** |
-| Test MAE (s⁻¹) | 0.00477509811 | 0.00802490307 | **0.00471150385** |
-| Test RMSE (s⁻¹) | 0.00742123332 | 0.010636806 | **0.00698872088** |
-| Test R² (dimensionless) | 0.9604181723 | 0.9186858453 | **0.9648974179** |
-| CV MAE standard deviation (s⁻¹) | **5.17456239 × 10⁻⁵** | 0.000176992003 | 5.38996764 × 10⁻⁵ |
-| Near-boundary MAE (s⁻¹) | **0.00332949127** | 0.00606078674 | 0.00372254441 |
-| False-stable predictions (count) | 25 | 32 | **21** |
-| Balanced accuracy (dimensionless) | 0.971557353 | 0.938427666 | **0.975887182** |
-| Training MAE (s⁻¹) | 0.0031303825 | 4.23923201 × 10⁻¹⁴ | 0.00288379634 |
-| Test minus training MAE (s⁻¹) | 0.00164471561 | 0.00802490307 | 0.00182770751 |
-| Improvement over baseline (%) | 84.8443804 | 74.5298682 | **85.0462213** |
+| Metric | Kernel Ridge Regression | Extra Trees Regression | Multilayer Perceptron | Histogram Gradient Boosting | Gaussian Process Regression |
+|---|---:|---:|---:|---:|---:|
+| Validation MAE (s⁻¹) | 0.00493712508 | 0.00831824372 | 0.00493407551 | 0.00590498924 | **0.00479131082** |
+| Test MAE (s⁻¹) | 0.00477509811 | 0.00802490307 | 0.00471150385 | 0.00563276297 | **0.00467094222** |
+| Test RMSE (s⁻¹) | 0.00742123332 | 0.010636806 | **0.00698872088** | 0.00759423586 | 0.00731791509 |
+| Test R² (dimensionless) | 0.9604181723 | 0.9186858453 | **0.9648974179** | 0.9585512121 | 0.961512615 |
+| CV MAE standard deviation (s⁻¹) | **5.17456239 × 10⁻⁵** | 0.000176992003 | 5.38996764 × 10⁻⁵ | 0.000109898097 | 6.96260998 × 10⁻⁵ |
+| Near-boundary MAE (s⁻¹) | 0.00332949127 | 0.00606078674 | 0.00372254441 | 0.00525172316 | **0.00323311096** |
+| False-stable predictions (count) | 25 | 32 | **21** | 45 | **21** |
+| Balanced accuracy (dimensionless) | 0.971557353 | 0.938427666 | **0.975887182** | 0.944383346 | **0.975887182** |
+| Training MAE (s⁻¹) | 0.0031303825 | 4.23923201 × 10⁻¹⁴ | 0.00288379634 | 0.00209395728 | 0.0032032402 |
+| Test minus training MAE (s⁻¹) | 0.00164471561 | 0.00802490307 | 0.00182770751 | 0.00353880569 | 0.00146770202 |
+| Improvement over baseline (%) | 84.8443804 | 74.5298682 | 85.0462213 | 82.1222494 | **85.1749594** |
 
 Bold entries mark the best observed value among trained models for metrics with a preferred direction.
 
@@ -199,59 +268,68 @@ The following values are recomputed directly from the repository CSV using the o
 | Dummy **training** R² (dimensionless) | 0 |
 | Dummy **test** R² (dimensionless) | −0.0000389243 |
 
-Because the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.
+Because the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. This is not a comparison against random guesses: it is a comparison against the theoretical constant that knows the held-out target mean. A random predictor can have very different squared error, depending on its distribution. The actual dummy uses only training labels. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.
 
 Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.
 
 ## Evidence-based comparison
-Selected by training-only CV: **Multilayer Perceptron**. Lowest observed test MAE: **Multilayer Perceptron**. A different test winner is possible; do not retune using the test set.
+Selected by training-only CV: **Gaussian Process Regression**. Lowest observed test MAE: **Gaussian Process Regression**. A different test winner is possible; do not retune using the test set.
 
-- **Validation MAE (s⁻¹):** Multilayer Perceptron — 0.00493407551 (best observed among trained models).
-- **Test MAE (s⁻¹):** Multilayer Perceptron — 0.00471150385 (best observed among trained models).
+- **Validation MAE (s⁻¹):** Gaussian Process Regression — 0.00479131082 (best observed among trained models).
+- **Test MAE (s⁻¹):** Gaussian Process Regression — 0.00467094222 (best observed among trained models).
 - **Test RMSE (s⁻¹):** Multilayer Perceptron — 0.00698872088 (best observed among trained models).
 - **Test R² (dimensionless):** Multilayer Perceptron — 0.9648974179 (best observed among trained models).
 - **CV MAE standard deviation (s⁻¹):** Kernel Ridge Regression — 5.17456239 × 10⁻⁵ (best observed among trained models).
-- **Near-boundary MAE (s⁻¹):** Kernel Ridge Regression — 0.00332949127 (best observed among trained models).
-- **False-stable predictions (count):** Multilayer Perceptron — 21 (best observed among trained models).
-- **Balanced accuracy (dimensionless):** Multilayer Perceptron — 0.975887182 (best observed among trained models).
-- **Improvement over baseline (%):** Multilayer Perceptron — 85.0462213 (best observed among trained models).
+- **Near-boundary MAE (s⁻¹):** Gaussian Process Regression — 0.00323311096 (best observed among trained models).
+- **False-stable predictions (count):** Multilayer Perceptron, Gaussian Process Regression — 21 (best observed among trained models).
+- **Balanced accuracy (dimensionless):** Multilayer Perceptron, Gaussian Process Regression — 0.975887182 (best observed among trained models).
+- **Improvement over baseline (%):** Gaussian Process Regression — 85.1749594 (best observed among trained models).
 
-**Selection strength:** KRR minus MLP mean CV MAE = 3.04957045 × 10⁻⁶ s⁻¹; KRR minus MLP test MAE = 6.35942529 × 10⁻⁵ s⁻¹. The CV difference is smaller than either model's reported fold SD. MLP is the observed winner by the preselected metric, but this is not evidence of a statistically significant or universal advantage over KRR.
+**Selection strength:** Gaussian Process Regression has the smallest mean CV MAE; Multilayer Perceptron is next. Their difference is 0.000142764692 s⁻¹. Fold standard deviations are descriptive, not a paired significance test; the observed winner is not necessarily universally superior.
 
-The smaller KRR training-to-test MAE gap and better near-boundary MAE are important trade-offs. Extra Trees has almost zero training error but a much larger test error, consistent with a larger generalization gap. Nonlinear feature interactions, smoothness, scaling and regularization are plausible explanations, not demonstrated causal effects.
+**Model-specific interpretation (observed evidence, not a causal proof):**
+- **Kernel Ridge Regression:** test MAE 0.00477509811 s⁻¹; test minus training MAE 0.00164471561 s⁻¹. Its RBF similarity and regularization favor smooth relationships.
+- **Extra Trees Regression:** test MAE 0.00802490307 s⁻¹; test minus training MAE 0.00802490307 s⁻¹. Independent randomized partitions can fit complex interactions but may generalize poorly if leaves are too small.
+- **Multilayer Perceptron:** test MAE 0.00471150385 s⁻¹; test minus training MAE 0.00182770751 s⁻¹. Hidden activations can represent nonlinear joint effects of time delays and control parameters.
+- **Histogram Gradient Boosting:** test MAE 0.00563276297 s⁻¹; test minus training MAE 0.00353880569 s⁻¹. Sequential residual correction can reduce bias; shrinkage and leaf constraints help limit overfitting.
+- **Gaussian Process Regression:** test MAE 0.00467094222 s⁻¹; test minus training MAE 0.00146770202 s⁻¹. Matérn covariance models nearby inputs as related; the selected length scale and noise variance control smoothness and regularization.
+
+The primary ranking is by CV MAE, not R², balanced accuracy, or a visual impression from the figures. The diagnosis of why methods differ is a plausible interpretation of the model structures, not an ablation proof.
 
 ![mae](figures/mae.png)
 
-*Figure: Multilayer Perceptron achieves the lowest held-out mean absolute error, followed closely by Kernel Ridge Regression.*
+*Figure: Gaussian Process Regression has the smallest observed held-out MAE; teal identifies Gaussian Process Regression, selected using training CV only.*
 
 
 ![predictions](figures/predictions.png)
 
-*Figure: Multilayer Perceptron provides the closest overall agreement with actual stability values, consistent with its lowest RMSE.*
+*Figure: Predictions from all five methods are compared with the ideal diagonal. Multilayer Perceptron has the lowest test RMSE.*
 
 
 ## Learning curve
 
 ![Learning curve](figures/learning_curve.png)
 
-*Figure: Validation error decreases and the training-validation gap narrows as the training sample increases, suggesting a variance limitation.*
+*Figure: For Gaussian Process Regression, mean validation MAE changes from 0.00651062971 to 0.00479131082 s⁻¹ as training observations increase.*
 
 
 | Training count | Training MAE (s⁻¹) | Validation MAE (s⁻¹) | Validation SD (s⁻¹) | Gap (s⁻¹) |
 |---:|---:|---:|---:|---:|
-| 1,280 | 0.0027375395 | 0.00795287961 | 0.000112017041 | 0.00521534011 |
-| 2,560 | 0.0031979073 | 0.00639491685 | 0.000265098562 | 0.00319700955 |
-| 3,840 | 0.00313620831 | 0.00577320549 | 0.000117294537 | 0.00263699718 |
-| 5,120 | 0.00348630977 | 0.0053198352 | 0.000135231177 | 0.00183352543 |
-| 6,400 | 0.00316157972 | 0.00500056959 | 0.0001690664 | 0.00183898987 |
+| 1,280 | 0.00319066281 | 0.00651062971 | 0.000104829753 | 0.0033199669 |
+| 2,560 | 0.00323092658 | 0.0056396348 | 0.000169225278 | 0.00240870821 |
+| 3,840 | 0.00323087288 | 0.00521759684 | 0.000154013616 | 0.00198672396 |
+| 5,120 | 0.00321376927 | 0.00499030186 | 0.000121713048 | 0.00177653259 |
+| 6,400 | 0.00320653715 | 0.00479131082 | 6.96260998 × 10⁻⁵ | 0.00158477367 |
 
-The learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The band represents one fold standard deviation either side of the mean, not a confidence interval. Validation MAE decreases and the training-validation gap narrows overall, suggesting a variance limitation and possible benefit from more data. The learning-curve score can differ slightly from grid-search CV because learning_curve shuffles the order of the training observations.
+The learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The band represents one fold standard deviation either side of the mean, not a confidence interval. The first-to-last validation error and gap are compared below; a decreasing validation error with a narrowing gap suggests benefit from additional data. The learning-curve score can differ slightly from grid-search CV because learning_curve shuffles the order of the training observations.
+
+First-to-last validation MAE: 0.00651062971 to 0.00479131082 s⁻¹; gap: 0.0033199669 to 0.00158477367 s⁻¹. Validation error decreases and the gap narrows, consistent with a remaining variance limitation; more data may help.
 
 ## Quantitative residual analysis
 
 ![residuals](figures/residuals.png)
 
-*Figure: The prediction error distributions illustrate model differences; Multilayer Perceptron has the lowest overall RMSE.*
+*Figure: The five error distributions use common bins; Multilayer Perceptron has the lowest test RMSE.*
 
 
 
@@ -259,41 +337,45 @@ Prediction error (residual) is defined as predicted minus actual stability. Posi
 
 | Quantity | Value |
 |---|---:|
-| Mean prediction error (s⁻¹) | 0.000251691754 |
-| Median prediction error (s⁻¹) | −0.000123634433 |
-| Prediction error standard deviation (s⁻¹) | 0.0069841872 |
-| 5th percentile (s⁻¹) | −0.00968632826 |
-| 95th percentile (s⁻¹) | 0.0110746133 |
-| Correlation with predictions (dimensionless) | −0.0223321965 |
+| Mean prediction error (s⁻¹) | 8.8178573 × 10⁻⁵ |
+| Median prediction error (s⁻¹) | −0.000221374808 |
+| Prediction error standard deviation (s⁻¹) | 0.00731738381 |
+| 5th percentile (s⁻¹) | −0.0105243039 |
+| 95th percentile (s⁻¹) | 0.0124563155 |
+| Correlation with predictions (dimensionless) | 0.00283432718 |
 
 ![Residual analysis](figures/residual_analysis.png)
 
-*Figure: The selected model has a small mean prediction error and little linear association between residuals and predicted values.*
+*Figure: Mean error for Gaussian Process Regression is 8.8178573 × 10⁻⁵ s⁻¹; the horizontal line is zero error.*
 
 
 ## Permutation importance for the CV-selected model
 
 ![importance](figures/importance.png)
 
-*Figure: For the selected model, shuffling reaction times and elasticity-related coefficients increases test MAE more than shuffling nominal power features; this is predictive importance, not causation.*
+*Figure: tau4 has the greatest measured permutation importance for Gaussian Process Regression; predictive dependence is not causation.*
 
 
 | Quantity | MAE increase (s⁻¹) |
 |---|---:|
-| tau4 | 0.0114541381 |
-| tau3 | 0.0111731421 |
-| tau1 | 0.0110973738 |
-| tau2 | 0.0105702333 |
-| g3 | 0.010203717 |
-| g2 | 0.0101879435 |
-| g1 | 0.0101787321 |
-| g4 | 0.0101035445 |
-| p2 | 6.72981224 × 10⁻⁵ |
-| p3 | 3.22115806 × 10⁻⁵ |
-| p4 | −4.53233792 × 10⁻⁵ |
+| tau4 | 0.0114060287 |
+| tau1 | 0.0112696205 |
+| tau3 | 0.0110668228 |
+| tau2 | 0.0106052995 |
+| g3 | 0.0103466115 |
+| g2 | 0.0103016499 |
+| g4 | 0.0102589704 |
+| g1 | 0.0101566689 |
+| p3 | 5.32695299 × 10⁻⁵ |
+| p4 | 1.03558029 × 10⁻⁵ |
+| p2 | 2.74929128 × 10⁻⁶ |
 
-Importance is the mean change in test MAE after shuffling one feature while holding the fitted model fixed. Larger positive values suggest greater predictive dependence. A small negative value, such as p4, means shuffling slightly reduced measured error in this finite sample; it does not prove that the feature has a negative physical effect or is harmful. Correlated or redundant inputs can also affect the estimates. No causal interpretation is justified.
+Importance is the mean change in test MAE after shuffling one feature while holding the fitted model fixed. Larger positive values suggest greater predictive dependence. If a permutation importance is negative, shuffling slightly reduced measured error in that finite sample; this would not establish a harmful physical effect. In this expanded run, the power-parameter importances are close to zero, while reaction delays and elasticity-related coefficients have substantially larger measured importance. Correlated or redundant inputs can also affect the estimates. No causal interpretation is justified.
 
 ## Discussion and conclusion
 
-The Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R², and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established. The simulated data cover a limited network configuration and assumed control parameters. The chosen model is not validated for operational grid decisions.
+**Chosen model:** Gaussian Process Regression minimizes mean training-only cross-validation MAE (0.00479131082 s⁻¹). Its test MAE is 0.00467094222 s⁻¹, test RMSE is 0.00731791509 s⁻¹, and test R² is 0.961512615 (dimensionless). Its MAE reduction versus the dummy is 85.1749594%. The lowest observed test MAE belongs to Gaussian Process Regression; the highest test R² belongs to Multilayer Perceptron. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.
+
+**Engineering trade-off:** Gaussian Process Regression achieves the smallest near-boundary MAE (0.00323311096 s⁻¹), whereas the minimum false-stable count (21) is attained by Multilayer Perceptron, Gaussian Process Regression. The selected model produces 21 false-stable predictions (count), so prediction error can still reverse the stability sign. No model is established as safe for autonomous real-world decisions.
+
+**Limitations:** The dataset is simulated and covers one model of grid topology and control. The five-model comparison extends the original study after feedback, so the original held-out sample was already observed; it is not a new independent test. New model choices and grids were fixed before running this extension; selection remains CV-only. Exact kernel training is computationally expensive. Generalization requires fresh simulation scenarios and real-system validation.

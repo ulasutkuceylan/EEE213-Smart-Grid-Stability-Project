@@ -53,8 +53,8 @@ The analytical Jacobian, differentiated with respect to the state variables, is:
 | Receiving voltage (p.u.) | 0.739007765 | 0.739007765 |
 | Phase angle (°) | −25.6589278 | −25.6589278 |
 | Iterations (count) | 6 | 9 |
-| Final residual (p.u.) | 9.99200722 × 10⁻¹⁶ | 3.03340686 × 10⁻¹² |
-| Absolute voltage difference vs. Brent (p.u.) | 1.44328993 × 10⁻¹⁵ | 4.42113013 × 10⁻¹² |
+| Final residual (p.u.) | 9.99200722 × 10⁻¹⁶ | 3.03368441 × 10⁻¹² |
+| Absolute voltage difference vs. Brent (p.u.) | 1.22124533 × 10⁻¹⁵ | 4.42124115 × 10⁻¹² |
 
 Both methods satisfy the same residual tolerance and agree with Brent’s independent result. Newton requires fewer iterations and reaches a smaller final residual in this experiment. Execution time was not measured, so this does not establish faster wall-clock performance.
 
@@ -67,8 +67,8 @@ Both methods satisfy the same residual tolerance and agree with Brent’s indepe
 | Phase angle (°) | −25.6589278 |
 | Iterations (count) | 6 |
 | Final residual (p.u.) | 9.99200722 × 10⁻¹⁶ |
-| Absolute voltage difference vs. Brent (p.u.) | 1.44328993 × 10⁻¹⁵ |
-| Absolute angle difference vs. Brent (rad) | 1.55431223 × 10⁻¹⁵ |
+| Absolute voltage difference vs. Brent (p.u.) | 1.22124533 × 10⁻¹⁵ |
+| Absolute angle difference vs. Brent (rad) | 1.38777878 × 10⁻¹⁵ |
 
 ## Broyden
 
@@ -78,9 +78,9 @@ Both methods satisfy the same residual tolerance and agree with Brent’s indepe
 | Phase angle (rad) | −0.447832773 |
 | Phase angle (°) | −25.6589278 |
 | Iterations (count) | 9 |
-| Final residual (p.u.) | 3.03340686 × 10⁻¹² |
-| Absolute voltage difference vs. Brent (p.u.) | 4.42113013 × 10⁻¹² |
-| Absolute angle difference vs. Brent (rad) | 4.17482715 × 10⁻¹² |
+| Final residual (p.u.) | 3.03368441 × 10⁻¹² |
+| Absolute voltage difference vs. Brent (p.u.) | 4.42124115 × 10⁻¹² |
+| Absolute angle difference vs. Brent (rad) | 4.17488266 × 10⁻¹² |
 
 ## Independent verification
 Rearrange the equations to obtain EV sin(δ) = XP and EV cos(δ) = V² − XQ. Squaring and adding eliminates δ. With u = V², solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using the bracketed scalar Brent solver, independently of the two-variable Jacobian iteration.
@@ -120,7 +120,7 @@ The analytical Jacobian is verified using centered finite differences: J[:,j] = 
 
 | Quantity | Value |
 |---|---:|
-| Maximum angle-column error (p.u./rad) | 1.44407375 × 10⁻¹⁰ |
+| Maximum angle-column error (p.u./rad) | 8.88962237 × 10⁻¹¹ |
 | Maximum voltage-column error (p.u./p.u.) | 1.6957924 × 10⁻¹⁰ |
 
 ## Iteration history
@@ -132,11 +132,11 @@ The analytical Jacobian is verified using centered finite differences: J[:,j] = 
 | 2 | 0.0270650752 | 0.0646067136 |
 | 3 | 0.00286698294 | 0.0144168669 |
 | 4 | 4.78239389 × 10⁻⁵ | 0.00321731484 |
-| 5 | 1.30321983 × 10⁻⁸ | 0.000166456289 |
+| 5 | 1.30321984 × 10⁻⁸ | 0.000166456289 |
 | 6 | 9.99200722 × 10⁻¹⁶ | 9.2417102 × 10⁻⁷ |
-| 7 | N/A | 9.47166251 × 10⁻⁸ |
+| 7 | N/A | 9.47166254 × 10⁻⁸ |
 | 8 | N/A | 1.98906738 × 10⁻⁸ |
-| 9 | N/A | 3.03340686 × 10⁻¹² |
+| 9 | N/A | 3.03368441 × 10⁻¹² |
 
 ## Physical interpretation
 The receiving-end voltage is below the source voltage, indicating a substantial voltage drop. The negative phase angle indicates that the receiving-end voltage lags the source voltage. The model assumes a lossless line and constant power demand; it does not establish dynamic stability.

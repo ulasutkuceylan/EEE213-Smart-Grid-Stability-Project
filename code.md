@@ -23,7 +23,7 @@ python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command prints the additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the model count, CV and test ranking, the dummy-relative MSE skill scores, additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -47,16 +47,25 @@ The regeneration command prints the additional report comparisons and independen
 
 [9] Scikit-learn Developers, "r2_score," scikit-learn 1.8 documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html>
 
+[10] Scikit-learn Developers, "HistGradientBoostingRegressor," scikit-learn documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html>
+
+[11] Scikit-learn Developers, "GaussianProcessRegressor," scikit-learn documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.gaussian_process.GaussianProcessRegressor.html>
+
+[12] Scikit-learn Developers, "Matern kernel," scikit-learn documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.gaussian_process.kernels.Matern.html>
+
 ## Software versions
 
 | Quantity | Value |
 |---|---:|
+| Python | 3.12.16 |
 | numpy | 2.3.5 |
 | pandas | 2.2.3 |
 | scikit-learn | 1.8.0 |
 | scipy | 1.17.0 |
+| matplotlib | 3.10.8 |
+| threadpoolctl | 3.6.0 |
 
-The table above contains the package versions recorded in the original experiment; the original Python environment is documented in the [repository README](README.md). The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).
+The table above records the actual runtime versions of the expanded experiment. The earlier Windows experiment used a different Python interpreter version; the [repository README](README.md) explains both environments. The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).
 
 | Quantity | Value |
 |---|---:|
@@ -68,4 +77,4 @@ The table above contains the package versions recorded in the original experimen
 | threadpoolctl | 3.6.0 |
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, interpretation of results, and post-presentation clarification of metric definitions and reporting. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
