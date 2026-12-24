@@ -13,4 +13,6 @@ title: "Presentation"
 [Week 10 PowerPoint](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pptx)
 
 ## Final walkthrough
-Explain the problem, residuals and independent check, then the dataset, validation strategy, comparison table, engineering errors and limitations. Demonstrate the reproduction command. Record in your own voice. Add the actual unlisted video link after recording.
+[Final project presentation video (YouTube)](https://youtu.be/Xnp0TiW7IRY)
+
+The walkthrough covers the numerical power-flow problem, independent verification, dataset, model comparison, diagnostic findings and reproducibility. The previous course slides above remain available as a separate resource.

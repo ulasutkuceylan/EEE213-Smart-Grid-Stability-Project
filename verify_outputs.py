@@ -16,4 +16,19 @@ if '--reproduce' in sys.argv:
     for name,v in m['models'].items():
         for key in ('MAE_s^-1','RMSE_s^-1','R2_dimensionless','CV_MAE_s^-1'):
             assert math.isclose(v[key],new['machine_learning']['models'][name][key],rel_tol=1e-5,abs_tol=1e-8),(name,key)
+if '--check-site' in sys.argv:
+    import shutil, tempfile
+    import run
+    pages = ('index.md', 'numerical.md', 'model.md', 'presentation.md', 'code.md')
+    original_root = run.ROOT
+    with tempfile.TemporaryDirectory() as temporary:
+        run.ROOT = Path(temporary)
+        try:
+            shutil.copyfile(root/'requirements.txt', run.ROOT/'requirements.txt')
+            run.site(json.loads((root/'results.json').read_text(encoding='utf-8')))
+            for page in pages:
+                assert (root/page).read_text(encoding='utf-8') == (run.ROOT/page).read_text(encoding='utf-8'), page
+        finally:
+            run.ROOT = original_root
+    print(f'Generated site page checks passed: {len(pages)} pages.')
 print('Saved result checks passed.')

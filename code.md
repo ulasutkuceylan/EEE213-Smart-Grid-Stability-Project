@@ -16,6 +16,15 @@ python run.py
 python verify_outputs.py
 ```
 
+To regenerate the site from existing saved results without retraining or modifying the plots:
+
+```bash
+python run.py --site-only
+python verify_outputs.py --check-site
+```
+
+The regeneration command also prints the additional report comparisons calculated from the saved results. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
 ## References
@@ -34,6 +43,10 @@ python verify_outputs.py
 
 [7] SciPy Developers, "scipy.optimize.brentq." [Online]. Available: <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html>
 
+[8] V. Arzamasov, K. Böhm, and P. Jochem, "Towards Concise Models of Grid Stability," 2018. [Online]. Available: <https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf>
+
+[9] Scikit-learn Developers, "r2_score." [Online]. Available: <https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html>
+
 ## Software versions
 
 | Quantity | Value |
@@ -43,5 +56,16 @@ python verify_outputs.py
 | scikit-learn | 1.8.0 |
 | scipy | 1.17.0 |
 
+The table above contains the package versions recorded in the original experiment; the original Python environment is documented in the [repository README](README.md). The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).
+
+| Quantity | Value |
+|---|---:|
+| numpy | 2.3.5 |
+| pandas | 2.2.3 |
+| scipy | 1.17.0 |
+| scikit-learn | 1.8.0 |
+| matplotlib | 3.10.8 |
+| threadpoolctl | 3.6.0 |
+
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, interpretation of results, and post-presentation clarification of metric definitions and reporting. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.

@@ -10,17 +10,28 @@ title: "Nonlinear AC power flow"
 <div class="jump-links"><strong>On this page</strong><a href="#problem-and-equations">Problem and equations</a><a href="#solver-comparison">Solver comparison</a><a href="#newtonraphson">Newton–Raphson</a><a href="#broyden">Broyden</a><a href="#independent-verification">Independent verification</a><a href="#iteration-history">Iteration history</a></div>
 
 ## Problem and equations
-A lossless two-bus AC network is considered separately from the delayed-control dataset. The unknowns are receiving-end angle δ and voltage V. P and Q are signed net injections. Per-unit quantities are dimensionless.
+A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
+
+**Notation:** E and V are voltage magnitudes; X is line reactance; P and Q are specified net active and reactive power injections. A negative injection represents consumption. Per-unit (p.u.) values are dimensionless ratios to base quantities; no absolute voltage in volts or power in watts is inferred because the base values are not specified.
 
 `F1 = EV sin(δ)/X − P`
 
 `F2 = (V² − EV cos(δ))/X − Q`
 
-The analytical Jacobian is obtained by differentiating with respect to δ and V:
+Here F1 and F2 are calculated minus specified power injections. The solution requires both mismatches to approach zero. The state vector is x = (δ, V); the residual vector is F = (F1, F2).
 
-`J = [[EV cos(δ)/X, E sin(δ)/X], [EV sin(δ)/X, (2V − E cos(δ))/X]]`
+The analytical Jacobian, differentiated with respect to the state variables, is:
 
-Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jacobian and applies `B_new = B + (y − Bs)sᵀ/(sᵀs)` where s is the step and y is the change in residual. The stopping criterion is the infinity norm of the residual.
+| Residual | Partial derivative w.r.t. δ | Partial derivative w.r.t. V |
+|---|---|---|
+| F1 | EV cos(δ)/X | E sin(δ)/X |
+| F2 | EV sin(δ)/X | (2V − E cos(δ))/X |
+
+**Newton–Raphson:** Compute the current Jacobian J, solve J Δx = −F, and set x_new = x + Δx. Repeat until convergence.
+
+**Broyden:** Start with the same analytical Jacobian, then solve B Δx = −F. Update its approximation using `B_new = B + (y − Bs)sᵀ/(sᵀs)`, where s = Δx and y = F(x + s) − F(x). This avoids recalculating the complete Jacobian at each step.
+
+**Stopping rule:** max(|F1|, |F2|) ≤ tolerance (p.u.). The iteration count records updates after the initial guess, not the number of residual evaluations.
 
 ## Inputs
 
@@ -45,7 +56,7 @@ Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jac
 | Final residual (p.u.) | 9.99200722 × 10⁻¹⁶ | 3.03340686 × 10⁻¹² |
 | Absolute voltage difference vs. Brent (p.u.) | 1.44328993 × 10⁻¹⁵ | 4.42113013 × 10⁻¹² |
 
-Both methods reach the same operating point within the specified tolerance; Newton requires fewer iterations in this experiment.
+Both methods satisfy the same residual tolerance and agree with Brent’s independent result. Newton requires fewer iterations and reaches a smaller final residual in this experiment. Execution time was not measured, so this does not establish faster wall-clock performance.
 
 ## Newton–Raphson
 
@@ -72,7 +83,9 @@ Both methods reach the same operating point within the specified tolerance; Newt
 | Absolute angle difference vs. Brent (rad) | 4.17482715 × 10⁻¹² |
 
 ## Independent verification
-Eliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.
+Rearrange the equations to obtain EV sin(δ) = XP and EV cos(δ) = V² − XQ. Squaring and adding eliminates δ. With u = V², solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using the bracketed scalar Brent solver, independently of the two-variable Jacobian iteration.
+
+Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the original residual equations. The absolute angle and voltage differences from this check are reported in each solver table; agreeing on a root does not prove that it is unique or dynamically stable.
 
 | Quantity | Value |
 |---|---:|

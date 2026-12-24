@@ -317,11 +317,35 @@ def fmt(v):
     if isinstance(v,(list,tuple)): return ', '.join(fmt(x) for x in v)
     return str(v)
 
+def metric_fmt(key, val):
+    # R² is dimensionless, not a percentage. Keep the sign and small nonzero values visible.
+    if key == 'R2_dimensionless':
+        return f'{val:.10f}'.rstrip('0').rstrip('.').replace('-', '−')
+    return fmt(val)
+
+def report_summary(r):
+    m = r.get('machine_learning')
+    if not m:
+        return {}
+    base = m['baseline_reference_only']
+    krr = m['models']['Kernel Ridge Regression']
+    mlp = m['models']['Multilayer Perceptron']
+    return {
+        'dummy_R2_dimensionless': base['R2_dimensionless'],
+        'dummy_R2_decimal': f"{base['R2_dimensionless']:.10f}",
+        'KRR_minus_MLP_CV_MAE_s^-1': krr['CV_MAE_s^-1'] - mlp['CV_MAE_s^-1'],
+        'KRR_minus_MLP_test_MAE_s^-1': krr['MAE_s^-1'] - mlp['MAE_s^-1'],
+        'MLP_improvement_over_dummy_MAE_percent': mlp['baseline_improvement_percent'],
+        'required_package_versions': dict(line.strip().split('==', 1)
+            for line in (ROOT/'requirements.txt').read_text(encoding='utf-8').splitlines()
+            if '==' in line),
+    }
+
 def display_label(k):
     return LABELS.get(k, k)
 
 def kv(d, value_heading='Value'):
-    return '| Quantity | '+value_heading+' |\n|---|---:|\n'+''.join(f'| {display_label(k)} | {fmt(v)} |\n' for k,v in d.items())
+    return '| Quantity | '+value_heading+' |\n|---|---:|\n'+''.join(f'| {display_label(k)} | {metric_fmt(k,v)} |\n' for k,v in d.items())
 
 def reorder_sections(body, order):
     import re
@@ -337,7 +361,7 @@ def page(name,title,body):
         "mae": "Multilayer Perceptron achieves the lowest held-out mean absolute error, followed closely by Kernel Ridge Regression.",
         "predictions": "Multilayer Perceptron provides the closest overall agreement with actual stability values, consistent with its lowest RMSE.",
         "residuals": "The prediction error distributions illustrate model differences; Multilayer Perceptron has the lowest overall RMSE.",
-        "importance": "Reaction times and elasticity coefficients contribute more to prediction performance than the nominal power features.",
+        "importance": "For the selected model, shuffling reaction times and elasticity-related coefficients increases test MAE more than shuffling nominal power features; this is predictive importance, not causation.",
         "learning_curve": "Validation error decreases and the training-validation gap narrows as the training sample increases, suggesting a variance limitation.",
         "residual_analysis": "The selected model has a small mean prediction error and little linear association between residuals and predicted values."
     }
@@ -365,7 +389,7 @@ def page(name,title,body):
     if name in ('numerical.md','model.md'):
         links = {
             'numerical.md': [('Problem and equations','problem-and-equations'),('Solver comparison','solver-comparison'),('Newton–Raphson','newtonraphson'),('Broyden','broyden'),('Independent verification','independent-verification'),('Iteration history','iteration-history')],
-            'model.md': [('Data and task','data-and-task'),('Dataset audit','dataset-audit'),('Models and validation','models-and-validation'),('Selected hyperparameters','selected-hyperparameters'),('Unified model comparison','unified-model-comparison'),('Learning curve','learning-curve'),('Quantitative residual analysis','quantitative-residual-analysis'),('Permutation importance','permutation-importance-for-the-cv-selected-model')]
+            'model.md': [('Data and task','data-and-task'),('Dataset audit','dataset-audit'),('Models and validation','models-and-validation'),('Selected hyperparameters','selected-hyperparameters'),('Unified model comparison','unified-model-comparison'),('Understanding the metrics','understanding-the-metrics'),('Mean baseline','mean-baseline'),('Learning curve','learning-curve'),('Quantitative residual analysis','quantitative-residual-analysis'),('Permutation importance','permutation-importance-for-the-cv-selected-model')]
         }[name]
         nav += '\n\n<div class="jump-links"><strong>On this page</strong>' + ''.join(f'<a href="#{anchor}">{label}</a>' for label,anchor in links) + '</div>' 
     (ROOT/name).write_text(f'---\nlayout: default\ntitle: "{title}"\n---\n\n# {title}\n\n{nav}\n\n{body}\n',encoding='utf-8')
@@ -373,26 +397,39 @@ def page(name,title,body):
 def site(r):
     n=r['numerical']; m=r.get('machine_learning'); a=n['solvers']['Newton–Raphson']; b=n['solvers']['Broyden']
     ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The study compares RBF Kernel Ridge, Extra Trees and MLP regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). Simulated data cannot establish real-world reliability."
-    page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow problem is solved with Newton–Raphson and Broyden and independently checked with Brent's method. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
+    page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow operating point is calculated from specified active and reactive power injections using Newton–Raphson and Broyden, with an independent Brent check. This study is separate from the data-driven dynamic stability analysis. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
     solver_comparison = '\n## Solver comparison\n\n| Result | Newton–Raphson | Broyden |\n|---|---:|---:|\n'
     for key in ('voltage_pu','angle_deg','iterations_count','residual_pu','voltage_check_abs_pu'):
         solver_comparison += f'| {display_label(key)} | {fmt(a[key])} | {fmt(b[key])} |\n'
-    solver_comparison += '\nBoth methods reach the same operating point within the specified tolerance; Newton requires fewer iterations in this experiment.\n'
+    solver_comparison += '\nBoth methods satisfy the same residual tolerance and agree with Brent’s independent result. Newton requires fewer iterations and reaches a smaller final residual in this experiment. Execution time was not measured, so this does not establish faster wall-clock performance.\n'
     page('numerical.md','Nonlinear AC power flow',"""## Problem and equations
-A lossless two-bus AC network is considered separately from the delayed-control dataset. The unknowns are receiving-end angle δ and voltage V. P and Q are signed net injections. Per-unit quantities are dimensionless.
+A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
+
+**Notation:** E and V are voltage magnitudes; X is line reactance; P and Q are specified net active and reactive power injections. A negative injection represents consumption. Per-unit (p.u.) values are dimensionless ratios to base quantities; no absolute voltage in volts or power in watts is inferred because the base values are not specified.
 
 `F1 = EV sin(δ)/X − P`
 
 `F2 = (V² − EV cos(δ))/X − Q`
 
-The analytical Jacobian is obtained by differentiating with respect to δ and V:
+Here F1 and F2 are calculated minus specified power injections. The solution requires both mismatches to approach zero. The state vector is x = (δ, V); the residual vector is F = (F1, F2).
 
-`J = [[EV cos(δ)/X, E sin(δ)/X], [EV sin(δ)/X, (2V − E cos(δ))/X]]`
+The analytical Jacobian, differentiated with respect to the state variables, is:
 
-Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jacobian and applies `B_new = B + (y − Bs)sᵀ/(sᵀs)` where s is the step and y is the change in residual. The stopping criterion is the infinity norm of the residual.
+| Residual | Partial derivative w.r.t. δ | Partial derivative w.r.t. V |
+|---|---|---|
+| F1 | EV cos(δ)/X | E sin(δ)/X |
+| F2 | EV sin(δ)/X | (2V − E cos(δ))/X |
+
+**Newton–Raphson:** Compute the current Jacobian J, solve J Δx = −F, and set x_new = x + Δx. Repeat until convergence.
+
+**Broyden:** Start with the same analytical Jacobian, then solve B Δx = −F. Update its approximation using `B_new = B + (y − Bs)sᵀ/(sᵀs)`, where s = Δx and y = F(x + s) − F(x). This avoids recalculating the complete Jacobian at each step.
+
+**Stopping rule:** max(|F1|, |F2|) ≤ tolerance (p.u.). The iteration count records updates after the initial guess, not the number of residual evaluations.
 
 ## Inputs
-"""+kv(n['inputs'])+solver_comparison+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"\n## Independent verification\nEliminate the angle with u = V² and solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using Brent's method.\n\n"+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
+"""+kv(n['inputs'])+solver_comparison+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"""\n## Independent verification\nRearrange the equations to obtain EV sin(δ) = XP and EV cos(δ) = V² − XQ. Squaring and adding eliminates δ. With u = V², solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using the bracketed scalar Brent solver, independently of the two-variable Jacobian iteration.
+
+Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the original residual equations. The absolute angle and voltage differences from this check are reported in each solver table; agreeing on a root does not prove that it is unique or dynamically stable.\n\n"""+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
 
     extra = "\n## Finite-difference Jacobian check\n"
     extra += "The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).\n\n"
@@ -416,10 +453,30 @@ Newton solves `J Δx = −F` at each iteration. Broyden starts from the same Jac
     body='''## Data and task
 Arzamasov, V. (2018). [Electrical Grid Stability Simulated Data](https://doi.org/10.24432/C5PG66). UCI Machine Learning Repository. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data describe a simulated four-node grid, not field measurements.
 
-Predict `stab`, the maximum real part of a characteristic root (s⁻¹). Positive values indicate linear instability. Exclude `stabf` (target leakage) and `p1` (redundancy). Reaction times are in s, normalized power parameters in s⁻², and elasticity coefficients in s⁻¹.
+**Engineering question:** Can a supervised regression model estimate the simulated grid's local stability margin from operating and control parameters? The dataset represents a star-shaped network with a central generator and peripheral loads under decentralized smart-grid control.
+
+| Variable group | Physical meaning | Unit and treatment |
+|---|---|---|
+| tau1–tau4 | Participant reaction delays | s; input |
+| p2–p4 | Normalized nominal consumer power; negative for consumption | s⁻²; input, not watts |
+| g1–g4 | Control coefficients proportional to price elasticity | s⁻¹; input, not raw dimensionless elasticity |
+| p1 | Generator power balances consumer power | s⁻²; excluded as redundant |
+| stab | Maximum real part of characteristic roots used for local stability analysis | s⁻¹; continuous regression target |
+| stabf | Stability category derived from stab | categorical; excluded to prevent target leakage |
+
+The units are those of the underlying normalized delayed-control model, see [the companion study, Table II](https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf), not direct SI measurements of electrical power.
+
+**Target interpretation:** Negative stab indicates local asymptotic stability, positive stab indicates linear instability, and zero is the stability boundary. At exactly zero, linearized analysis alone does not establish asymptotic stability. The code uses the sign test stab > 0 to label instability. Regression predicts the continuous value, including its distance to the boundary, rather than only a binary category.
+
+The original CSV is retained under its attribution licence; all preprocessing occurs in memory.
 
 ## Models and validation
-Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages randomized regression trees. MLP uses nonlinear hidden layers and early stopping. The KRR and MLP pipelines scale the input and target within the fitting procedure. Grid search uses only the training split. Select the model by lowest mean cross-validation MAE, then audit held-out performance. The training-mean baseline is a reference, not a fourth tuned model.
+- **Kernel Ridge Regression (KRR):** learns a regularized weighted combination of similarities, with the radial basis function (RBF) kernel. Alpha controls regularization and gamma controls the kernel's response to distance. The kernel is applied to standardized inputs.
+- **Extra Trees:** averages randomized regression trees; feature selection and randomly generated split thresholds introduce diversity. Its predictions are averages of the constituent tree predictions. The leaf-size setting limits leaf complexity.
+- **Multilayer Perceptron (MLP):** a feedforward neural network with ReLU hidden activations, a linear regression output, Adam optimization, L2 regularization and early stopping. It learns nonlinear feature interactions.
+- **Dummy mean:** predicts the training-target mean for every sample. It has no tuned settings and is a reference, not an additional trained nonlinear model.
+
+KRR and MLP scale both input features and the target within each fit; predictions are inverse-transformed before scoring in the original target unit. Extra Trees uses a pipeline without scaling. The split is stratified by the target sign; the CV splitter is shuffled KFold (not stratified KFold). Each candidate uses the same training folds and mean absolute error. Hyperparameters are selected by the lowest mean CV MAE, never by test MAE. After the search, the best settings are refitted on the training data and the test predictions are evaluated. See [run.py](run.py) for complete search grids and fixed settings.
 
 '''
     if m:
@@ -431,20 +488,26 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         for key,label,direction in METRICS:
             values=[v[key] for v in m['models'].values()]
             best=direction(values) if direction else None
-            body+='| '+label+' | '+' | '.join('**'+fmt(v)+'**' if best is not None and v==best else fmt(v) for v in values)+' |\n'
+            body+='| '+label+' | '+' | '.join('**'+metric_fmt(key,v)+'**' if best is not None and v==best else metric_fmt(key,v) for v in values)+' |\n'
         body+='\nBold entries mark the best observed value among trained models for metrics with a preferred direction.\n' 
         body+='\n## Selected hyperparameters\n'
         for name,v in m['models'].items(): body+=f'\n### {name}\n'+kv({'candidate_count':v['candidate_count'], **{key.split('__')[-1]: value for key,value in v['best_parameters'].items()}})
-        body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])+'\n## Evidence-based comparison\n'
+        body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])
+        base=m['baseline_reference_only']
+        body+=f"\n**Why is dummy R² negative?** The value is **{metric_fmt('R2_dimensionless',base['R2_dimensionless'])}** ({fmt(base['R2_dimensionless'])}), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It must not be rounded to zero or replaced by a positive number.\n\n"
+        body+="Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.\n"
+        body+='\n## Evidence-based comparison\n'
         body+=f"Selected by training-only CV: **{m['selected_by_CV_MAE']}**. Lowest observed test MAE: **{m['lowest_test_MAE']}**. A different test winner is possible; do not retune using the test set.\n\n"
         for key,label,direction in METRICS:
             vals={k:v[key] for k,v in m['models'].items() if v[key] is not None}
             if direction and vals:
                 val=direction(vals.values()); leaders=', '.join(k for k,v in vals.items() if v==val)
-                body+=f'- **{label}:** {leaders} — {fmt(val)} (best observed).\n'
-        body+='\nA smaller error gap can indicate less overfitting, but must be considered alongside absolute errors. The comparisons do not establish causal reasons for superiority; investigate smoothness, regularization and feature interactions as hypotheses.\n\n'
-        body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'], 'MAE increase (s⁻¹)')+'\nImportance is measured as the increase in MAE (s⁻¹), not causal influence.'
-        body += '\n## Discussion and conclusion\n\nThe Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R2, and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established.\n\n'
+                body+=f'- **{label}:** {leaders} — {metric_fmt(key,val)} (best observed among trained models).\n'
+        summary=report_summary(r)
+        body+=f"\n**Selection strength:** KRR minus MLP mean CV MAE = {fmt(summary['KRR_minus_MLP_CV_MAE_s^-1'])} s⁻¹; KRR minus MLP test MAE = {fmt(summary['KRR_minus_MLP_test_MAE_s^-1'])} s⁻¹. The CV difference is smaller than either model's reported fold SD. MLP is the observed winner by the preselected metric, but this is not evidence of a statistically significant or universal advantage over KRR.\n"
+        body+='\nThe smaller KRR training-to-test MAE gap and better near-boundary MAE are important trade-offs. Extra Trees has almost zero training error but a much larger test error, consistent with a larger generalization gap. Nonlinear feature interactions, smoothness, scaling and regularization are plausible explanations, not demonstrated causal effects.\n\n'
+        body+='\n'.join(f'![{x}](figures/{x}.png)\n' for x in ['mae','predictions','residuals','importance'])+'\n## Permutation importance for the CV-selected model\n'+kv(m['permutation_importance_s^-1'], 'MAE increase (s⁻¹)')+'\nImportance is the mean change in test MAE after shuffling one feature while holding the fitted model fixed. Larger positive values suggest greater predictive dependence. A small negative value, such as p4, means shuffling slightly reduced measured error in this finite sample; it does not prove that the feature has a negative physical effect or is harmful. Correlated or redundant inputs can also affect the estimates. No causal interpretation is justified.'
+        body += '\n## Discussion and conclusion\n\nThe Multilayer Perceptron achieved the best overall predictive performance in the reported experiment according to mean cross-validation MAE and held-out test MAE. It also achieved the lowest RMSE, highest R², and highest balanced accuracy among the three trained models. However, Kernel Ridge Regression provided better near-boundary accuracy, a smaller generalization gap, and slightly lower cross-validation variability. Extra Trees showed a substantially larger generalization gap. Nonlinear feature interactions may explain the strong MLP performance, although statistical significance and causal superiority have not been established. The simulated data cover a limited network configuration and assumed control parameters. The chosen model is not validated for operational grid decisions.\n\n'
 
         body += "\n## EDA decisions and validation protocol\n\n"
         body += "- No missing input values were found, so imputation was unnecessary.\n"
@@ -453,11 +516,11 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         body += "- The target-derived stabf feature was excluded to prevent leakage.\n"
         body += "- Kernel Ridge and MLP use input and target scaling within the fitting procedure; Extra Trees uses a pipeline without scaling.\n"
         body += "- A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.\n"
-        body += "- The same shuffled training-only cross-validation folds and MAE score apply to the dummy and all trained models.\n"
-        body += "- This rerun retains the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.\n"
+        body += "- The exploratory statistics summarize the full retained dataset descriptively; they are not fitted transformations or model selection scores. The same shuffled training-only KFold folds and MAE score apply to the dummy and all trained models. The displayed CV standard deviation describes fold-to-fold variability, not a confidence interval.\n"
+        body += "- The reported rerun retained the original split and search settings. Previously observed test outcomes were not used to change model choices. The test set is not a new independent holdout.\n"
 
         body += "\n## Unified model comparison\n"
-        body += "| Model | CV mean MAE (s⁻¹) | CV SD (s⁻¹) | Test MAE (s⁻¹) |\n|---|---:|---:|---:|\n"
+        body += "| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R² ↑ (dimensionless) |\n|---|---:|---:|---:|---:|---:|\n"
 
         all_models = {"Dummy mean": m["baseline_reference_only"], **m["models"]}
 
@@ -466,9 +529,32 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
                 ('**'+name+'**' if name==m['selected_by_CV_MAE'] else name),
                 ('**'+fmt(values["CV_MAE_s^-1"])+'**' if name==m['selected_by_CV_MAE'] else fmt(values["CV_MAE_s^-1"])),
                 fmt(values["CV_MAE_std_s^-1"]),
-                ('**'+fmt(values["MAE_s^-1"])+'**' if name==m['lowest_test_MAE'] else fmt(values["MAE_s^-1"]))
+                ('**'+fmt(values["MAE_s^-1"])+'**' if name==m['lowest_test_MAE'] else fmt(values["MAE_s^-1"])),
+                fmt(values["RMSE_s^-1"]),
+                metric_fmt('R2_dimensionless', values["R2_dimensionless"])
             ]) + " |\n"
 
+        body += """\nThis is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
+
+## Understanding the metrics
+
+Let y denote an actual target value, ŷ its predicted value, n the count of evaluated samples, and ȳ the mean of the actual values in that evaluation set.
+
+| Metric | Definition | Interpretation |
+|---|---|---|
+| MAE (s⁻¹) | Σ abs(ŷ − y) / n | Average size of absolute prediction errors; lower is better. Primary selection metric. |
+| RMSE (s⁻¹) | √(Σ(ŷ − y)² / n) | Penalizes larger errors more strongly; lower is better. |
+| R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
+| CV mean MAE / SD (s⁻¹) | Mean and population standard deviation of the fold MAEs | Mean is the selection metric; SD indicates variability across folds. |
+| Near-boundary MAE (s⁻¹) | MAE restricted to actual targets whose absolute value is within the stated threshold | Small errors near the stability boundary matter because they may reverse the predicted sign. |
+| Balanced accuracy (dimensionless) | Average of stable-class recall and unstable-class recall | Sign-based secondary classification diagnostic, not the regression training objective. |
+| False-stable count | Actual unstable (y > 0), predicted non-positive (ŷ ≤ 0) | An unsafe sign error; assess together with both class recalls. |
+| Baseline improvement (%) | 100 × (1 − model test MAE / dummy test MAE) | Relative reduction in MAE, not percent accuracy. |
+
+For near-zero numerical values, scientific notation preserves the sign and exponent. For R², the tables show ordinary decimals to prevent exponent confusion. Values are rounded only for display; selection uses full precision.
+
+See also the [R² metric documentation](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html).
+"""
         body += "\n## Learning curve\n"
         body += "\n![Learning curve](figures/learning_curve.png)\n"
         body += "\n| Training count | Training MAE (s⁻¹) | Validation MAE (s⁻¹) | Validation SD (s⁻¹) | Gap (s⁻¹) |\n|---:|---:|---:|---:|---:|\n"
@@ -476,10 +562,10 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         for entry in m["learning_curve_diagnostics"]:
             body += "| " + " | ".join(fmt(v) for v in entry.values()) + " |\n"
 
-        body += "\nThe learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The training-validation gap and validation-error trend help diagnose variance and potential benefits of more data.\n"
+        body += "\nThe learning curve uses the CV-selected model with fixed hyperparameters and training-only folds. The band represents one fold standard deviation either side of the mean, not a confidence interval. Validation MAE decreases and the training-validation gap narrows overall, suggesting a variance limitation and possible benefit from more data. The learning-curve score can differ slightly from grid-search CV because learning_curve shuffles the order of the training observations.\n"
 
         body += "\n## Quantitative residual analysis\n"
-        body += "\nPrediction error is defined as predicted minus actual stability.\n\n"
+        body += "\nPrediction error (residual) is defined as predicted minus actual stability. Positive values are overpredictions; negative values are underpredictions. A small mean error and weak linear correlation with predictions do not establish that individual errors are small, homoscedastic, independent or normally distributed.\n\n"
         body += kv(m["residual_diagnostics"])
         body += "\n![Residual analysis](figures/residual_analysis.png)\n"
 
@@ -491,7 +577,7 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
         body=reorder_sections(body, [
             'Data and task','Dataset audit','Exploratory statistics',
             'Models and validation','EDA decisions and validation protocol','Selected hyperparameters',
-            'Unified model comparison','Held-out and validation comparison','Mean baseline',
+            'Unified model comparison','Understanding the metrics','Held-out and validation comparison','Mean baseline',
             'Evidence-based comparison','Learning curve','Quantitative residual analysis',
             'Permutation importance for the CV-selected model','Discussion and conclusion'])
     page('model.md','Dataset and machine learning comparison',body)
@@ -501,7 +587,9 @@ Kernel Ridge uses an RBF kernel and L2 regularization. Extra Trees averages rand
 [Week 10 PowerPoint](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pptx)
 
 ## Final walkthrough
-Explain the problem, residuals and independent check, then the dataset, validation strategy, comparison table, engineering errors and limitations. Demonstrate the reproduction command. Record in your own voice. Add the actual unlisted video link after recording.''')
+[Final project presentation video (YouTube)](https://youtu.be/Xnp0TiW7IRY)
+
+The walkthrough covers the numerical power-flow problem, independent verification, dataset, model comparison, diagnostic findings and reproducibility. The previous course slides above remain available as a separate resource.''')
     page('code.md','Code, sources and reproducibility', '''## Reproduce
 From the repository root:
 
@@ -510,6 +598,15 @@ python -m pip install -r requirements.txt
 python run.py
 python verify_outputs.py
 ```
+
+To regenerate the site from existing saved results without retraining or modifying the plots:
+
+```bash
+python run.py --site-only
+python verify_outputs.py --check-site
+```
+
+The regeneration command also prints the additional report comparisons calculated from the saved results. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -529,9 +626,13 @@ python verify_outputs.py
 
 [7] SciPy Developers, "scipy.optimize.brentq." [Online]. Available: <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html>
 
+[8] V. Arzamasov, K. Böhm, and P. Jochem, "Towards Concise Models of Grid Stability," 2018. [Online]. Available: <https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf>
+
+[9] Scikit-learn Developers, "r2_score." [Online]. Available: <https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html>
+
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation of results. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
-'''+ '\n## Software versions\n'+kv(r['software']))
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, interpretation of results, and post-presentation clarification of metric definitions and reporting. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.
+'''+ '\n## Software versions\n'+kv(r['software'])+'\nThe table above contains the package versions recorded in the original experiment; the original Python environment is documented in the [repository README](README.md). The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).\n\n'+kv(report_summary(r).get('required_package_versions', {})))
 
     # Kramdown requires clear block boundaries, particularly around tables.
     for filename in ('index.md','numerical.md','model.md','presentation.md','code.md'):
@@ -556,6 +657,7 @@ def main():
     args=parser.parse_args()
     if args.site_only:
         site(json.loads((ROOT/'results.json').read_text(encoding='utf-8')))
+        print(json.dumps(report_summary(json.loads((ROOT/'results.json').read_text(encoding='utf-8'))), indent=2))
         print('Site regenerated from saved results.')
         return
     with threadpool_limits(limits=2):
@@ -566,4 +668,5 @@ def main():
     (ROOT/'results.json').write_text(output+'\n',encoding='utf-8')
     (ROOT/'console_output.txt').write_text(output+'\n',encoding='utf-8')
     site(result); print(output)
+    print(json.dumps(report_summary(result), indent=2))
 if __name__=='__main__': main()
