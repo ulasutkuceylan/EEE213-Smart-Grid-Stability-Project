@@ -183,20 +183,20 @@ Additional fixed settings for the new methods (not tuned on the test set):
 
 ## Unified model comparison
 
-| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R² ↑ (dimensionless) | MSE skill vs dummy ↑ (dimensionless) |
-|---|---:|---:|---:|---:|---:|---:|
-| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | −0.0000389243 | 0 |
-| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.9604181723 | 0.960419713 |
-| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186858453 | 0.9186890102 |
-| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648974179 | 0.9648987842 |
-| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585512121 | 0.9585528254 |
-| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961512615 | 0.961514113 |
+| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs training-mean dummy ↑ (dimensionless) |
+|---|---:|---:|---:|---:|---:|
+| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | 0 |
+| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.960419713 |
+| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186890102 |
+| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648987842 |
+| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585528254 |
+| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961514113 |
 
 This is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
-**Two different reference scores:** The standard held-out R² uses the mean of observed test targets in SST. The additional MSE skill score uses the fitted training-mean dummy's test MSE as its denominator. The dummy is exactly zero on the latter score by definition. A positive skill score means improvement over the actual dummy; a negative skill score would mean worse squared error than that dummy. Neither score is a classification-accuracy percentage. We do not replace the standard R² with the skill score.
+**Test R²_OS (benchmark-relative out-of-sample R²):** The unified table uses the test squared error of the training-mean dummy as a common denominator. This answers how much each model improves on a feasible reference predictor. The dummy is exactly zero by definition, and all five fitted models achieve scores between zero and one in this experiment. The score is not universally bounded below: a worse model could score below zero. It is mathematically the MSE skill score, and is distinct from the standard scikit-learn test R². See [13] in the [references](code.html#references) for the model-comparison definition.
 
-**Important: Which definition of R² is used?** The table reports predictive R² for the five fitted models. The mean-only dummy is a reference, not a sixth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage. The fact that R² is just below zero does not establish performance worse than random guessing. The sign-based classification diagnostic, balanced accuracy, is a different quantity.
+**Standard test R²:** For completeness, conventional test-mean R² values for the five trained methods are shown in the [held-out and validation comparison](#held-out-and-validation-comparison); their values are also between zero and one. The dummy's unmodified conventional value is available in [results.json](results.json) (it is slightly negative, as explained in the [baseline audit](#mean-baseline)). The two metrics are not interchangeable, and neither is a classification accuracy.
 
 ## Understanding the metrics
 
@@ -207,7 +207,7 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 | MAE (s⁻¹) | Σ abs(ŷ − y) / n | Average size of absolute prediction errors; lower is better. Primary selection metric. |
 | RMSE (s⁻¹) | √(Σ(ŷ − y)² / n) | Penalizes larger errors more strongly; lower is better. |
 | R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
-| MSE skill vs dummy (dimensionless) | 1 − model test MSE / dummy test MSE | Measures squared-error reduction relative to the real training-mean dummy; dummy = 0. This is a separately named baseline-relative score, not standard test R². |
+| Test R²_OS (dimensionless) | 1 − model test SSE / dummy test SSE (equivalently 1 − model test MSE / dummy test MSE) | Held-out squared-error reduction relative to the fitted training-mean dummy. Dummy = 0; perfect prediction = 1; a worse model could score below zero. Also called MSE skill. |
 | CV mean MAE / SD (s⁻¹) | Mean and population standard deviation of the fold MAEs | Mean is the selection metric; SD indicates variability across folds. |
 | Near-boundary MAE (s⁻¹) | MAE restricted to actual targets whose absolute value is within the stated threshold | Small errors near the stability boundary matter because they may reverse the predicted sign. |
 | Balanced accuracy (dimensionless) | Average of stable-class recall and unstable-class recall | Sign-based secondary classification diagnostic, not the regression training objective. |
@@ -227,7 +227,7 @@ See also the [R² metric documentation for the installed scikit-learn release](h
 | Validation MAE (s⁻¹) | 0.00493712508 | 0.00831824372 | 0.00493407551 | 0.00590498924 | **0.00479131082** |
 | Test MAE (s⁻¹) | 0.00477509811 | 0.00802490307 | 0.00471150385 | 0.00563276297 | **0.00467094222** |
 | Test RMSE (s⁻¹) | 0.00742123332 | 0.010636806 | **0.00698872088** | 0.00759423586 | 0.00731791509 |
-| Test R² (dimensionless) | 0.9604181723 | 0.9186858453 | **0.9648974179** | 0.9585512121 | 0.961512615 |
+| Standard test R² (dimensionless) | 0.9604181723 | 0.9186858453 | **0.9648974179** | 0.9585512121 | 0.961512615 |
 | CV MAE standard deviation (s⁻¹) | **5.17456239 × 10⁻⁵** | 0.000176992003 | 5.38996764 × 10⁻⁵ | 0.000109898097 | 6.96260998 × 10⁻⁵ |
 | Near-boundary MAE (s⁻¹) | 0.00332949127 | 0.00606078674 | 0.00372254441 | 0.00525172316 | **0.00323311096** |
 | False-stable predictions (count) | 25 | 32 | **21** | 45 | **21** |
@@ -244,7 +244,6 @@ Bold entries mark the best observed value among trained models for metrics with 
 |---|---:|
 | Test MAE (s⁻¹) | 0.0315071124 |
 | Test RMSE (s⁻¹) | 0.0373023864 |
-| Test R² (dimensionless) | −0.0000389243 |
 | Training MAE (s⁻¹) | 0.0312221443 |
 | Near-boundary MAE (s⁻¹) | 0.0152833447 |
 | Balanced accuracy (dimensionless) | 0.5 |
@@ -252,10 +251,11 @@ Bold entries mark the best observed value among trained models for metrics with 
 | Unstable recall (dimensionless) | 1 |
 | CV mean MAE (s⁻¹) | 0.0312247088 |
 | CV MAE standard deviation (s⁻¹) | 0.000378947893 |
+| Test R²_OS vs training-mean dummy (dimensionless) | 0 |
 
-**Why is dummy test R² negative?** The value is **−0.0000389243** (−3.89242604 × 10⁻⁵), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It is reported without clipping or changing the metric.
+**The baseline reference score is zero.** The dummy predicts only the training-target mean. The benchmark-relative R²_OS compares every model with that same fitted dummy on the same test observations, so the dummy has exactly zero improvement over itself. No labels from the test set are used to fit the dummy.
 
-### Independent numerical check of R²
+### Independent numerical check of the reference definition
 The following values are recomputed directly from the repository CSV using the original split and the mean-only dummy. No complex model is retrained and no test data is used for fitting.
 
 | Quantity | Value |
@@ -266,9 +266,8 @@ The following values are recomputed directly from the repository CSV using the o
 | Test SST (s⁻²) | 2.78282773744 |
 | SSE/SST (dimensionless) | 1.0000389243 |
 | Dummy **training** R² (dimensionless) | 0 |
-| Dummy **test** R² (dimensionless) | −0.0000389243 |
 
-Because the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. This is not a comparison against random guesses: it is a comparison against the theoretical constant that knows the held-out target mean. A random predictor can have very different squared error, depending on its distribution. The actual dummy uses only training labels. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.
+The standard scikit-learn test R² for a constant fitted on the training mean can be slightly negative because the held-out mean differs from the training mean (SSE exceeds SST). That raw standard score is intentionally retained unchanged in [results.json](results.json) and the [console audit](console_output.txt); it is not the benchmark-relative R²_OS used in the unified comparison. No score is clipped and no test sample, split, seed, or prediction has been changed. A negative standard R² does not imply worse performance than random guessing. Run `python run.py --site-only` to print both definitions and `python verify_outputs.py --check-site` to verify the pages.
 
 Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.
 
@@ -278,7 +277,7 @@ Selected by training-only CV: **Gaussian Process Regression**. Lowest observed t
 - **Validation MAE (s⁻¹):** Gaussian Process Regression — 0.00479131082 (best observed among trained models).
 - **Test MAE (s⁻¹):** Gaussian Process Regression — 0.00467094222 (best observed among trained models).
 - **Test RMSE (s⁻¹):** Multilayer Perceptron — 0.00698872088 (best observed among trained models).
-- **Test R² (dimensionless):** Multilayer Perceptron — 0.9648974179 (best observed among trained models).
+- **Standard test R² (dimensionless):** Multilayer Perceptron — 0.9648974179 (best observed among trained models).
 - **CV MAE standard deviation (s⁻¹):** Kernel Ridge Regression — 5.17456239 × 10⁻⁵ (best observed among trained models).
 - **Near-boundary MAE (s⁻¹):** Gaussian Process Regression — 0.00323311096 (best observed among trained models).
 - **False-stable predictions (count):** Multilayer Perceptron, Gaussian Process Regression — 21 (best observed among trained models).
@@ -374,7 +373,7 @@ Importance is the mean change in test MAE after shuffling one feature while hold
 
 ## Discussion and conclusion
 
-**Chosen model:** Gaussian Process Regression minimizes mean training-only cross-validation MAE (0.00479131082 s⁻¹). Its test MAE is 0.00467094222 s⁻¹, test RMSE is 0.00731791509 s⁻¹, and test R² is 0.961512615 (dimensionless). Its MAE reduction versus the dummy is 85.1749594%. The lowest observed test MAE belongs to Gaussian Process Regression; the highest test R² belongs to Multilayer Perceptron. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.
+**Chosen model:** Gaussian Process Regression minimizes mean training-only cross-validation MAE (0.00479131082 s⁻¹). Its test MAE is 0.00467094222 s⁻¹, test RMSE is 0.00731791509 s⁻¹, and standard test R² is 0.961512615 (dimensionless). Its MAE reduction versus the dummy is 85.1749594%. The lowest observed test MAE belongs to Gaussian Process Regression; the highest standard test R² belongs to Multilayer Perceptron. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.
 
 **Engineering trade-off:** Gaussian Process Regression achieves the smallest near-boundary MAE (0.00323311096 s⁻¹), whereas the minimum false-stable count (21) is attained by Multilayer Perceptron, Gaussian Process Regression. The selected model produces 21 false-stable predictions (count), so prediction error can still reverse the stability sign. No model is established as safe for autonomous real-world decisions.
 

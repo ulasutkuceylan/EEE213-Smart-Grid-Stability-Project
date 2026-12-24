@@ -23,7 +23,7 @@ python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command prints the model count, CV and test ranking, the dummy-relative MSE skill scores, additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the model count, CV and test ranking, the benchmark-relative test R²_OS scores (also called MSE skill), additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -53,6 +53,8 @@ The regeneration command prints the model count, CV and test ranking, the dummy-
 
 [12] Scikit-learn Developers, "Matern kernel," scikit-learn documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.gaussian_process.kernels.Matern.html>
 
+[13] S. Hawinkel, W. Waegeman, and S. Maere, "Out-of-Sample R²: Estimation and Inference," The American Statistician, vol. 78, no. 1, pp. 15–25, 2024. doi: 10.1080/00031305.2023.2216252.
+
 ## Software versions
 
 | Quantity | Value |
@@ -77,4 +79,4 @@ The table above records the actual runtime versions of the expanded experiment. 
 | threadpoolctl | 3.6.0 |
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition and regenerated the comparison table without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.

@@ -24,7 +24,10 @@ assert run.mse_skill_score(m['baseline_reference_only'],m['baseline_reference_on
 for name,v in m['models'].items():
     assert all(math.isfinite(v[k]) for k in ('MAE_s^-1','RMSE_s^-1','R2_dimensionless','CV_MAE_s^-1'))
     assert math.isclose(v['R2_dimensionless'],1-v['RMSE_s^-1']**2*m['data']['test_count']/audit['test_SST_s^-2'],abs_tol=1e-10),name
-print(f"Verified models: {len(m['models'])}; dummy MSE skill = {run.mse_skill_score(m['baseline_reference_only'],m['baseline_reference_only']):.1f}.")
+    assert math.isclose(run.mse_skill_score(v,m['baseline_reference_only']),1-v['RMSE_s^-1']**2/audit['test_SSE_s^-2']*m['data']['test_count'],abs_tol=1e-10),name
+    assert 0 <= run.mse_skill_score(v,m['baseline_reference_only']) <= 1, name
+    assert 0 <= v['R2_dimensionless'] <= 1, name
+print(f"Verified models: {len(m['models'])}; dummy benchmark-relative test R²_OS = {run.mse_skill_score(m['baseline_reference_only'],m['baseline_reference_only']):.1f}.")
 if '--reproduce' in sys.argv:
     subprocess.run([sys.executable,str(root/'run.py')],check=True)
     new=json.loads((root/'results.json').read_text(encoding='utf-8'))

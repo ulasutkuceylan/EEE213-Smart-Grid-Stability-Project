@@ -25,4 +25,6 @@ Exact Kernel Ridge and Gaussian Process use dense kernel matrices and may be mem
 
 ## Formatting-only regeneration
 
-Run `python run.py --site-only` to regenerate the Markdown pages and print the additional comparisons and independent dummy R² audit without retraining from scratch. GitHub Pages builds from `main`, repository root; the public page addresses are unchanged. The original presentation video is retained and explicitly labelled as predating the five-model extension.
+Run `python run.py --site-only` to regenerate the Markdown pages and print the benchmark-relative test R²_OS values (dummy = 0) and the independent conventional dummy R² audit without retraining from scratch. GitHub Pages builds from `main`, repository root; the public page addresses are unchanged. The original presentation video is retained and explicitly labelled as predating the five-model extension.
+
+The unified table uses the actual training-mean dummy as its squared-error benchmark. Standard scikit-learn test R² remains available for the five fitted models and in the raw outputs for all predictors. No metrics, split, or predictions have been altered.

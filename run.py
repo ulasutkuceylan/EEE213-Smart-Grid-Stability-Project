@@ -261,7 +261,7 @@ def plot_predictions(yte,preds):
     axes[-1].axis('off'); fig.tight_layout(); fig.savefig(DOCS/'predictions.png',dpi=150); plt.close(fig)
 
 
-METRICS=[('CV_MAE_s^-1','Validation MAE (s⁻¹)',min),('MAE_s^-1','Test MAE (s⁻¹)',min),('RMSE_s^-1','Test RMSE (s⁻¹)',min),('R2_dimensionless','Test R² (dimensionless)',max),('CV_MAE_std_s^-1','CV MAE standard deviation (s⁻¹)',min),('near_boundary_MAE_s^-1','Near-boundary MAE (s⁻¹)',min),('false_stable_count','False-stable predictions (count)',min),('balanced_accuracy_dimensionless','Balanced accuracy (dimensionless)',max),('train_MAE_s^-1','Training MAE (s⁻¹)',None),('generalization_gap_s^-1','Test minus training MAE (s⁻¹)',None),('baseline_improvement_percent','Improvement over baseline (%)',max)]
+METRICS=[('CV_MAE_s^-1','Validation MAE (s⁻¹)',min),('MAE_s^-1','Test MAE (s⁻¹)',min),('RMSE_s^-1','Test RMSE (s⁻¹)',min),('R2_dimensionless','Standard test R² (dimensionless)',max),('CV_MAE_std_s^-1','CV MAE standard deviation (s⁻¹)',min),('near_boundary_MAE_s^-1','Near-boundary MAE (s⁻¹)',min),('false_stable_count','False-stable predictions (count)',min),('balanced_accuracy_dimensionless','Balanced accuracy (dimensionless)',max),('train_MAE_s^-1','Training MAE (s⁻¹)',None),('generalization_gap_s^-1','Test minus training MAE (s⁻¹)',None),('baseline_improvement_percent','Improvement over baseline (%)',max)]
 
 # Presentation formatting only; all values still come from the saved experiment.
 LABELS = {
@@ -299,7 +299,8 @@ LABELS = {
     'candidate_count': 'Hyperparameter candidates (count)',
     'MAE_s^-1': 'Test MAE (s⁻¹)',
     'RMSE_s^-1': 'Test RMSE (s⁻¹)',
-    'R2_dimensionless': 'Test R² (dimensionless)',
+    'R2_dimensionless': 'Standard test R² (dimensionless)',
+    'test_R2_OS_dimensionless': 'Test R²_OS vs training-mean dummy (dimensionless)',
     'train_MAE_s^-1': 'Training MAE (s⁻¹)',
     'near_boundary_MAE_s^-1': 'Near-boundary MAE (s⁻¹)',
     'balanced_accuracy_dimensionless': 'Balanced accuracy (dimensionless)',
@@ -346,7 +347,7 @@ def fmt(v):
 
 def metric_fmt(key, val):
     # R² is dimensionless, not a percentage. Keep the sign and small nonzero values visible.
-    if key == 'R2_dimensionless':
+    if key in ('R2_dimensionless', 'test_R2_OS_dimensionless'):
         return f'{val:.10f}'.rstrip('0').rstrip('.').replace('-', '−')
     return fmt(val)
 
@@ -397,7 +398,7 @@ def dummy_r2_audit(r):
 
 def mse_skill_score(model, baseline):
     # Same test observations and units; RMSE squared gives MSE.
-    # This is not conventional R²: the denominator is the fitted training-mean dummy.
+    # Held-out benchmark-relative R²_OS (MSE skill), not sklearn's test-mean R².
     return 1.0 - (model['RMSE_s^-1']/baseline['RMSE_s^-1'])**2
 
 def report_summary(r):
@@ -412,7 +413,7 @@ def report_summary(r):
     lc=m['learning_curve_diagnostics']
     return {
         'model_count':len(rows),
-        'MSE_skill_vs_training_mean_dummy_dimensionless':{
+        'test_R2_OS_vs_training_mean_dummy_dimensionless':{
             name:mse_skill_score(row,base)
             for name,row in {'Dummy mean':base, **rows}.items()
         },
@@ -638,11 +639,13 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
         body+='\nAdditional fixed settings for the new methods (not tuned on the test set):\n'
         for name, values in settings.items():
             body+=f'\n**{name}**\n'+kv(values)
-        body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])
         base=m['baseline_reference_only']
-        body+=f"\n**Why is dummy test R² negative?** The value is **{metric_fmt('R2_dimensionless',base['R2_dimensionless'])}** ({fmt(base['R2_dimensionless'])}), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It is reported without clipping or changing the metric.\n\n"
+        baseline_display={k:v for k,v in base.items() if k!='R2_dimensionless'}
+        baseline_display['test_R2_OS_dimensionless']=mse_skill_score(base,base)
+        body+='\n## Mean baseline\n'+kv(baseline_display)
+        body+="\n**The baseline reference score is zero.** The dummy predicts only the training-target mean. The benchmark-relative R²_OS compares every model with that same fitted dummy on the same test observations, so the dummy has exactly zero improvement over itself. No labels from the test set are used to fit the dummy.\n\n"
         audit=report_summary(r)['dummy_R2_independent_audit']
-        body+="### Independent numerical check of R²\n"
+        body+="### Independent numerical check of the reference definition\n"
         body+="The following values are recomputed directly from the repository CSV using the original split and the mean-only dummy. No complex model is retrained and no test data is used for fitting.\n\n"
         body+="| Quantity | Value |\n|---|---:|\n"
         for key,label in [
@@ -651,12 +654,11 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
             ('test_SSE_s^-2','Test SSE (s⁻²)'),
             ('test_SST_s^-2','Test SST (s⁻²)'),
             ('SSE_over_SST_dimensionless','SSE/SST (dimensionless)'),
-            ('training_R2_dimensionless','Dummy **training** R² (dimensionless)'),
-            ('test_R2_dimensionless','Dummy **test** R² (dimensionless)')]:
+            ('training_R2_dimensionless','Dummy **training** R² (dimensionless)')]:
             val=audit[key]
             shown=(f'{val:.10f}'.rstrip('0').rstrip('.').replace('-', '−') if 'R2' in key or 'SSE_over' in key else f'{val:.12g}')
             body+=f'| {label} | {shown} |\n'
-        body+="\nBecause the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. This is not a comparison against random guesses: it is a comparison against the theoretical constant that knows the held-out target mean. A random predictor can have very different squared error, depending on its distribution. The actual dummy uses only training labels. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.\n\n"
+        body+="\nThe standard scikit-learn test R² for a constant fitted on the training mean can be slightly negative because the held-out mean differs from the training mean (SSE exceeds SST). That raw standard score is intentionally retained unchanged in [results.json](results.json) and the [console audit](console_output.txt); it is not the benchmark-relative R²_OS used in the unified comparison. No score is clipped and no test sample, split, seed, or prediction has been changed. A negative standard R² does not imply worse performance than random guessing. Run `python run.py --site-only` to print both definitions and `python verify_outputs.py --check-site` to verify the pages.\n\n"
         body+="Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.\n"
         body+='\n## Evidence-based comparison\n'
         body+=f"Selected by training-only CV: **{m['selected_by_CV_MAE']}**. Lowest observed test MAE: **{m['lowest_test_MAE']}**. A different test winner is possible; do not retune using the test set.\n\n"
@@ -685,7 +687,7 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
         near=min(rows,key=lambda k:rows[k]['near_boundary_MAE_s^-1'])
         min_false=min(row['false_stable_count'] for row in rows.values()); unsafe=', '.join(name for name,row in rows.items() if row['false_stable_count']==min_false)
         top_r2=max(rows,key=lambda k:rows[k]['R2_dimensionless'])
-        body += f"\n## Discussion and conclusion\n\n**Chosen model:** {chosen} minimizes mean training-only cross-validation MAE ({fmt(row['CV_MAE_s^-1'])} s⁻¹). Its test MAE is {fmt(row['MAE_s^-1'])} s⁻¹, test RMSE is {fmt(row['RMSE_s^-1'])} s⁻¹, and test R² is {metric_fmt('R2_dimensionless',row['R2_dimensionless'])} (dimensionless). Its MAE reduction versus the dummy is {fmt(row['baseline_improvement_percent'])}%. The lowest observed test MAE belongs to {m['lowest_test_MAE']}; the highest test R² belongs to {top_r2}. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.\n\n**Engineering trade-off:** {near} achieves the smallest near-boundary MAE ({fmt(rows[near]['near_boundary_MAE_s^-1'])} s⁻¹), whereas the minimum false-stable count ({fmt(min_false)}) is attained by {unsafe}. The selected model produces {fmt(row['false_stable_count'])} false-stable predictions (count), so prediction error can still reverse the stability sign. No model is established as safe for autonomous real-world decisions.\n\n**Limitations:** The dataset is simulated and covers one model of grid topology and control. The five-model comparison extends the original study after feedback, so the original held-out sample was already observed; it is not a new independent test. New model choices and grids were fixed before running this extension; selection remains CV-only. Exact kernel training is computationally expensive. Generalization requires fresh simulation scenarios and real-system validation.\n\n"
+        body += f"\n## Discussion and conclusion\n\n**Chosen model:** {chosen} minimizes mean training-only cross-validation MAE ({fmt(row['CV_MAE_s^-1'])} s⁻¹). Its test MAE is {fmt(row['MAE_s^-1'])} s⁻¹, test RMSE is {fmt(row['RMSE_s^-1'])} s⁻¹, and standard test R² is {metric_fmt('R2_dimensionless',row['R2_dimensionless'])} (dimensionless). Its MAE reduction versus the dummy is {fmt(row['baseline_improvement_percent'])}%. The lowest observed test MAE belongs to {m['lowest_test_MAE']}; the highest standard test R² belongs to {top_r2}. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.\n\n**Engineering trade-off:** {near} achieves the smallest near-boundary MAE ({fmt(rows[near]['near_boundary_MAE_s^-1'])} s⁻¹), whereas the minimum false-stable count ({fmt(min_false)}) is attained by {unsafe}. The selected model produces {fmt(row['false_stable_count'])} false-stable predictions (count), so prediction error can still reverse the stability sign. No model is established as safe for autonomous real-world decisions.\n\n**Limitations:** The dataset is simulated and covers one model of grid topology and control. The five-model comparison extends the original study after feedback, so the original held-out sample was already observed; it is not a new independent test. New model choices and grids were fixed before running this extension; selection remains CV-only. Exact kernel training is computationally expensive. Generalization requires fresh simulation scenarios and real-system validation.\n\n"
         body += "\n## EDA decisions and validation protocol\n\n"
         body += "- No missing input values were found, so imputation was unnecessary.\n"
         body += "- Identical feature-vector duplicates were checked before splitting.\n"
@@ -697,7 +699,7 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
         body += "- The instructor requested an expanded comparison after the original presentation. The original three model grids and the dataset split are unchanged; the new models and their grids were fixed before the expanded run. All five models were refit and evaluated under the same protocol. The original test outcomes had been observed previously; this reused holdout is not a new independent test.\n"
 
         body += "\n## Unified model comparison\n"
-        body += "| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R² ↑ (dimensionless) | MSE skill vs dummy ↑ (dimensionless) |\n|---|---:|---:|---:|---:|---:|---:|\n"
+        body += "| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs training-mean dummy ↑ (dimensionless) |\n|---|---:|---:|---:|---:|---:|\n"
 
         all_models = {"Dummy mean": m["baseline_reference_only"], **m["models"]}
 
@@ -708,15 +710,14 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
                 fmt(values["CV_MAE_std_s^-1"]),
                 ('**'+fmt(values["MAE_s^-1"])+'**' if name==m['lowest_test_MAE'] else fmt(values["MAE_s^-1"])),
                 fmt(values["RMSE_s^-1"]),
-                metric_fmt('R2_dimensionless', values["R2_dimensionless"]),
-                metric_fmt('R2_dimensionless',mse_skill_score(values,m['baseline_reference_only']))
+                metric_fmt('test_R2_OS_dimensionless',mse_skill_score(values,m['baseline_reference_only']))
             ]) + " |\n"
 
         body += """\nThis is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
-**Two different reference scores:** The standard held-out R² uses the mean of observed test targets in SST. The additional MSE skill score uses the fitted training-mean dummy's test MSE as its denominator. The dummy is exactly zero on the latter score by definition. A positive skill score means improvement over the actual dummy; a negative skill score would mean worse squared error than that dummy. Neither score is a classification-accuracy percentage. We do not replace the standard R² with the skill score.
+**Test R²_OS (benchmark-relative out-of-sample R²):** The unified table uses the test squared error of the training-mean dummy as a common denominator. This answers how much each model improves on a feasible reference predictor. The dummy is exactly zero by definition, and all five fitted models achieve scores between zero and one in this experiment. The score is not universally bounded below: a worse model could score below zero. It is mathematically the MSE skill score, and is distinct from the standard scikit-learn test R². See [13] in the [references](code.html#references) for the model-comparison definition.
 
-**Important: Which definition of R² is used?** The table reports predictive R² for the five fitted models. The mean-only dummy is a reference, not a sixth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage. The fact that R² is just below zero does not establish performance worse than random guessing. The sign-based classification diagnostic, balanced accuracy, is a different quantity.
+**Standard test R²:** For completeness, conventional test-mean R² values for the five trained methods are shown in the [held-out and validation comparison](#held-out-and-validation-comparison); their values are also between zero and one. The dummy's unmodified conventional value is available in [results.json](results.json) (it is slightly negative, as explained in the [baseline audit](#mean-baseline)). The two metrics are not interchangeable, and neither is a classification accuracy.
 
 ## Understanding the metrics
 
@@ -727,7 +728,7 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 | MAE (s⁻¹) | Σ abs(ŷ − y) / n | Average size of absolute prediction errors; lower is better. Primary selection metric. |
 | RMSE (s⁻¹) | √(Σ(ŷ − y)² / n) | Penalizes larger errors more strongly; lower is better. |
 | R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
-| MSE skill vs dummy (dimensionless) | 1 − model test MSE / dummy test MSE | Measures squared-error reduction relative to the real training-mean dummy; dummy = 0. This is a separately named baseline-relative score, not standard test R². |
+| Test R²_OS (dimensionless) | 1 − model test SSE / dummy test SSE (equivalently 1 − model test MSE / dummy test MSE) | Held-out squared-error reduction relative to the fitted training-mean dummy. Dummy = 0; perfect prediction = 1; a worse model could score below zero. Also called MSE skill. |
 | CV mean MAE / SD (s⁻¹) | Mean and population standard deviation of the fold MAEs | Mean is the selection metric; SD indicates variability across folds. |
 | Near-boundary MAE (s⁻¹) | MAE restricted to actual targets whose absolute value is within the stated threshold | Small errors near the stability boundary matter because they may reverse the predicted sign. |
 | Balanced accuracy (dimensionless) | Average of stable-class recall and unstable-class recall | Sign-based secondary classification diagnostic, not the regression training objective. |
@@ -794,7 +795,7 @@ python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command prints the model count, CV and test ranking, the dummy-relative MSE skill scores, additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the model count, CV and test ranking, the benchmark-relative test R²_OS scores (also called MSE skill), additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -824,8 +825,10 @@ The regeneration command prints the model count, CV and test ranking, the dummy-
 
 [12] Scikit-learn Developers, "Matern kernel," scikit-learn documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.gaussian_process.kernels.Matern.html>
 
+[13] S. Hawinkel, W. Waegeman, and S. Maere, "Out-of-Sample R²: Estimation and Inference," The American Statistician, vol. 78, no. 1, pp. 15–25, 2024. doi: 10.1080/00031305.2023.2216252.
+
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition and regenerated the comparison table without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
 '''+ '\n## Software versions\n'+kv(r['software'])+'\nThe table above records the actual runtime versions of the expanded experiment. The earlier Windows experiment used a different Python interpreter version; the [repository README](README.md) explains both environments. The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).\n\n'+kv(report_summary(r).get('required_package_versions', {})))
 
     # Kramdown requires clear block boundaries, particularly around tables.
