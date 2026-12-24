@@ -70,6 +70,48 @@ pre code { color: inherit; background: transparent; padding: 0; overflow-wrap: n
 .main-content p:has(> em:only-child) em { font-style: normal; font-size: .93rem; }
 .site-footer { background: var(--deep); color: #c3d8dc; font-size: .85rem; }
 .site-footer a { color: white; }
+/* Report typography: readable equations, structured explanations, and scroll-safe tables. */
+.main-content { padding: 42px 48px 58px; }
+.main-content > p, .main-content > ul, .main-content > ol { max-width: 78ch; }
+.main-content > h1 + p { max-width: none; }
+h2 { margin-top: 46px; font-size: 1.62rem; line-height: 1.27; }
+h3 { margin-top: 27px; font-size: 1.21rem; line-height: 1.36; }
+h2, h3 { scroll-margin-top: 24px; }
+p, li { line-height: 1.72; }
+ol { padding-left: 1.65em; }
+ol > li { padding-left: .35em; margin: .65rem 0; }
+ol > li::marker { font-weight: 700; color: #087f86; }
+.jump-links { background: #f8fbfb; align-items: baseline; gap: 7px; }
+.jump-links strong { width: 100%; padding-bottom: 4px; }
+.jump-links a { font-size: .88rem; line-height: 1.35; padding: 6px 10px; }
+.equation-block {
+  background: #f3f8fa; border: 1px solid #d3e3e7; border-left: 4px solid #087f86;
+  border-radius: 9px; padding: 18px 22px; margin: 18px 0 26px;
+  overflow-x: auto;
+}
+.equation-label { font-family: system-ui, sans-serif; font-size: .88rem; font-weight: 700; color: #245867; margin: .1rem 0 .45rem; }
+.equation-label:not(:first-child) { margin-top: 1.1rem; }
+.equation-line { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 1.22rem; font-weight: 500; color: #132e3f; line-height: 1.8; margin: .3rem 0; overflow-wrap: normal; }
+.equation-line sub { font-size: .72em; }
+.fraction { display: inline-flex; flex-direction: column; align-items: stretch; vertical-align: middle; text-align: center; line-height: 1.35; padding: 0 .18em; }
+.fraction > span:first-child { border-bottom: 1px solid currentColor; padding: 0 .35em .1em; }
+.fraction > span:last-child { padding: .1em .35em 0; }
+.equation-note { font-size: .93rem; color: #486172; margin-top: .6rem; }
+.explain-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+.explain-grid > div { background: #f5f9f9; border: 1px solid #d3e3e7; border-radius: 8px; padding: 14px 15px; }
+.explain-grid p { font-size: .92rem; line-height: 1.55; margin: 6px 0 0; }
+.callout { background: #edf6f3; border-left: 4px solid #16867e; padding: 15px 19px; border-radius: 6px; margin: 20px 0 24px; }
+.callout > p { margin: 5px 0 0; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 16px 0 23px; border: 1px solid var(--line); border-radius: 8px; }
+.table-scroll > table { margin: 0; border: 0; border-radius: 0; min-width: 100%; font-size: .94rem; }
+.table-scroll:focus-visible { outline: 3px solid #d18a24; outline-offset: 2px; }
+.table-scroll td, .table-scroll th { overflow-wrap: break-word; }
+.table-scroll th { font-size: .88rem; vertical-align: bottom; line-height: 1.4; }
+.table-scroll td[align="right"], .table-scroll td[style*="text-align: right"] { white-space: nowrap; }
+.table-scroll tbody tr:hover td { background: #e7f3f2; }
+.table-scroll td strong { padding: 2px 5px; }
+.main-content pre { max-width: 100%; }
+.main-content > p:has(> img) { max-width: none; }
 @media (max-width: 700px) {
   .header-inner, .footer-inner { padding: 13px 20px; }
   .brand-name { display: none; }
@@ -80,6 +122,13 @@ pre code { color: inherit; background: transparent; padding: 0; overflow-wrap: n
   th, td { padding: 9px 11px; min-width: 90px; }
   .main-content > h1 + p { padding: 11px; }
   .main-content img { padding: 5px; }
+  .explain-grid { grid-template-columns: 1fr; }
+  .equation-block { padding: 13px 12px; }
+  .equation-line { font-size: 1.05rem; }
+  .table-scroll > table { display: table; width: max-content; min-width: 100%; }
+  .table-scroll td:first-child { min-width: 120px; max-width: 200px; }
+  .jump-links a { font-size: .83rem; }
+
 }
 @media print {
   body, .main-content { background: white; }
@@ -103,5 +152,28 @@ pre code { color: inherit; background: transparent; padding: 0; overflow-wrap: n
     {{ content }}
   </main>
   <footer class="site-footer"><div class="footer-inner"><span>Smart grid stability · EEE213</span><a href="index.html">Project home</a></div></footer>
+  <script>
+    // Preserve the generated tables and their semantics; add horizontal scrolling
+    // only when needed on narrow screens. No data are changed in the browser.
+    document.querySelectorAll('.main-content table').forEach(function(table) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'table-scroll';
+      table.parentNode.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+      const update = function() {
+        if (wrapper.scrollWidth > wrapper.clientWidth + 1) {
+          wrapper.tabIndex = 0;
+          wrapper.setAttribute('role', 'region');
+          wrapper.setAttribute('aria-label', 'Scrollable data table');
+        } else {
+          wrapper.removeAttribute('tabindex');
+          wrapper.removeAttribute('role');
+          wrapper.removeAttribute('aria-label');
+        }
+      };
+      update();
+      if ('ResizeObserver' in window) new ResizeObserver(update).observe(wrapper);
+    });
+  </script>
 </body>
 </html>
