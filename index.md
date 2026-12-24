@@ -16,7 +16,11 @@ The expanded study compares Kernel Ridge, Extra Trees, Multilayer Perceptron, Hi
 ## How the two studies are connected
 Both studies concern computational analysis of electrical grids. The numerical study calculates a steady-state operating point from physical equations. The machine-learning study estimates a simulated dynamic-stability indicator from features. They answer different questions: the numerical voltage is not an input to the regressors, and numerical convergence is not evidence of dynamic stability.
 
-**Follow the evidence:** read the numerical inputs and residual checks, then the dataset and validation protocol, then the model comparison and diagnostic figures. The [code page](code.html) shows how to reproduce both studies from the included data.
+**How to read this project:**
+
+- [Numerical study](numerical.html): start with the physical equations and inputs, follow the worked first update, and compare the convergence and verification evidence.
+- [Model study](model.html): start with the dataset and exploratory statistics, follow the training and cross-validation protocol, and compare the held-out results.
+- [Reproducibility](code.html): trace the results to Python, the included dataset, tables and figures.
 
 ## Project pages
 <div class="project-grid">

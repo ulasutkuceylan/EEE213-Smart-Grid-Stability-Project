@@ -7,7 +7,7 @@ title: "Dataset and machine learning comparison"
 
 [Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)
 
-<div class="jump-links"><strong>On this page</strong><a href="#data-and-task">Data and task</a><a href="#dataset-audit">Dataset audit</a><a href="#models-and-validation">Models and validation</a><a href="#selected-hyperparameters">Selected hyperparameters</a><a href="#unified-model-comparison">Unified model comparison</a><a href="#understanding-the-metrics">Understanding the metrics</a><a href="#mean-baseline">Mean baseline</a><a href="#learning-curve">Learning curve</a><a href="#quantitative-residual-analysis">Quantitative residual analysis</a><a href="#permutation-importance-for-the-cv-selected-model">Permutation importance</a></div>
+<div class="jump-links"><strong>On this page</strong><a href="#data-and-task">Data and task</a><a href="#dataset-audit">Dataset audit</a><a href="#exploratory-statistics">Exploratory statistics</a><a href="#eda-decisions-and-validation-protocol">EDA and validation decisions</a><a href="#models-and-validation">Models and validation</a><a href="#selected-hyperparameters">Selected hyperparameters</a><a href="#unified-model-comparison">Unified model comparison</a><a href="#understanding-the-metrics">Understanding the metrics</a><a href="#mean-baseline">Mean baseline</a><a href="#learning-curve">Learning curve</a><a href="#quantitative-residual-analysis">Residual analysis</a><a href="#permutation-importance-for-the-cv-selected-model">Permutation importance</a><a href="#discussion-and-conclusion">Conclusion</a></div>
 
 ## Data and task
 Arzamasov, V. (2018). [Electrical Grid Stability Simulated Data](https://doi.org/10.24432/C5PG66). UCI Machine Learning Repository. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data describe a simulated four-node grid, not field measurements.
@@ -66,28 +66,96 @@ The target sign is used only to stratify the random split and evaluate sign-base
 
 ## Exploratory statistics
 
-| Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |
+Exploratory data analysis (EDA) describes the data before interpreting model results. This table reports the observed range, average and linear relationship between each retained variable and the target, stab. It helps check units and input scales, identify weak linear relationships and motivate nonlinear modelling. It is **not** a table of model accuracy, predictions or feature importance.
+
+<div class="explain-grid">
+  <div><strong>Min and max</strong><p>Smallest and largest observed values, in the variable's own unit.</p></div>
+  <div><strong>Mean</strong><p>Arithmetic average of the retained observations. It describes the centre of the observed values.</p></div>
+  <div><strong>Pearson r</strong><p>Signed, dimensionless linear association with stab: positive indicates a tendency to increase together; negative indicates an opposite tendency; near zero indicates little linear association.</p></div>
+</div>
+
+<div class="equation-block">
+  <div class="equation-label">Pearson correlation of a feature x with target y = stab</div>
+  <div class="equation-line">r = <span class="fraction"><span>Σ (xᵢ − x̄)(yᵢ − ȳ)</span><span>√[Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)²]</span></span></div>
+  <div class="equation-note">−1 ≤ r ≤ +1. This is a correlation coefficient, not the predictive R² score.</div>
+</div>
+
+The values below are rounded to four decimal places for legibility. Full-precision results are printed by the script and retained in [results.json](results.json) under machine_learning.eda.
+
+| Variable | Unit | Min | Max | Mean | Pearson r with stab (dimensionless) |
 |---|---|---:|---:|---:|---:|
-| tau1 | s | 0.500793021 | 9.99946947 | 5.24999993 | 0.275760762 |
-| tau2 | s | 0.50014136 | 9.99983656 | 5.25000102 | 0.290975398 |
-| tau3 | s | 0.500788153 | 9.99945001 | 5.25000352 | 0.280699554 |
-| tau4 | s | 0.500472961 | 9.9994433 | 5.24999706 | 0.278575951 |
-| p2 | s⁻² | −1.99989096 | −0.500108276 | −1.25000046 | 0.00625536303 |
-| p3 | s⁻² | −1.99994467 | −0.500072252 | −1.24999974 | −0.00332095361 |
-| p4 | s⁻² | −1.99992633 | −0.500024529 | −1.24999976 | −0.0207860006 |
-| g1 | s⁻¹ | 0.0500093036 | 0.999937073 | 0.524999789 | 0.282774115 |
-| g2 | s⁻¹ | 0.050053101 | 0.999944294 | 0.525000258 | 0.293600975 |
-| g3 | s⁻¹ | 0.0500536924 | 0.999981832 | 0.52500034 | 0.308235315 |
-| g4 | s⁻¹ | 0.050028494 | 0.999930048 | 0.525000091 | 0.279214266 |
-| stab | s⁻¹ | −0.0807598924 | 0.109403206 | 0.0157309 | 1 |
+| tau1 | s | 0.5008 | 9.9995 | 5.2500 | 0.2758 |
+| tau2 | s | 0.5001 | 9.9998 | 5.2500 | 0.2910 |
+| tau3 | s | 0.5008 | 9.9995 | 5.2500 | 0.2807 |
+| tau4 | s | 0.5005 | 9.9994 | 5.2500 | 0.2786 |
+| p2 | s⁻² | −1.9999 | −0.5001 | −1.2500 | 0.0063 |
+| p3 | s⁻² | −1.9999 | −0.5001 | −1.2500 | −0.0033 |
+| p4 | s⁻² | −1.9999 | −0.5000 | −1.2500 | −0.0208 |
+| g1 | s⁻¹ | 0.0500 | 0.9999 | 0.5250 | 0.2828 |
+| g2 | s⁻¹ | 0.0501 | 0.9999 | 0.5250 | 0.2936 |
+| g3 | s⁻¹ | 0.0501 | 1.0000 | 0.5250 | 0.3082 |
+| g4 | s⁻¹ | 0.0500 | 0.9999 | 0.5250 | 0.2792 |
+| **stab (target)** | s⁻¹ | −0.0808 | 0.1094 | 0.0157 | 1.0000 |
+
+### How to interpret this table
+
+- **Reaction delays (tau):** Pearson correlations range from 0.2758 to 0.2910. In this dataset, larger delays tend to accompany higher stab, but the association is not strong enough to predict stability alone.
+- **Control coefficients (g):** correlations range from 0.2792 to 0.3082; g3 has the largest absolute feature correlation (0.3082).
+- **Power parameters (p):** the largest absolute correlation is 0.0208. This suggests weak individual linear association, not that power is physically irrelevant or has no nonlinear interactions.
+- **Target (stab):** its correlation with itself is 1.0000 by definition. It is included for descriptive context only and never used as an input feature.
+
+<div class="callout"><strong>Why retain the power features?</strong><p>Pearson r detects linear association only. A variable with small r may still help a nonlinear model through interactions. The EDA is descriptive across the retained dataset, not a fitted transformation or a test-based feature-selection rule. Only p1 (redundancy) and stabf (target leakage) are excluded. The later permutation-importance figure measures a different quantity: increase in model MAE after shuffling one fitted input.</p></div>
+
+## EDA decisions and validation protocol
+
+### Training and evaluation workflow
+
+1. **Inspect and clean.** Check missing cells and duplicate feature vectors; no imputation was needed.
+2. **Define the inputs and target.** Exclude p1 because power balance makes it redundant; exclude stabf because it is derived from stab. Retain the remaining 11 features and continuous target stab.
+3. **Hold out the test data.** Use the original sign-stratified random split: 8,000 training observations and 2,000 test observations, random seed 42 (dimensionless).
+4. **Tune inside training data only.** Use 5 shuffled KFold folds. KRR, MLP and GPR scale inputs and target within each fit; Extra Trees and HGB do not require scaling. Evaluate every candidate by mean CV MAE.
+5. **Refit and evaluate.** Refit selected settings on the full training set, then calculate held-out MAE, RMSE, both R² definitions and sign-based diagnostics on the same test observations.
+6. **Interpret.** Inspect learning curve, residuals and permutation importance for the CV-selected model. Do not retune based on the test results.
+
+The exploratory statistics describe the full retained dataset; they are not a fitted transformation or a model-selection score. Cross-validation standard deviation describes fold-to-fold variability, not a confidence interval.
+
+The instructor requested an expanded comparison after the original presentation. The original three model grids and dataset split are unchanged; the new model grids were fixed before the expanded run. All five models were refit under the same protocol. The original test outcomes had already been observed; the reused holdout is not a new independent test.
 
 ## Models and validation
-- **Kernel Ridge Regression (KRR):** learns a regularized weighted combination of similarities, with the radial basis function (RBF) kernel. Alpha controls regularization and gamma controls the kernel's response to distance. The kernel is applied to standardized inputs.
-- **Extra Trees:** averages randomized regression trees; feature selection and randomly generated split thresholds introduce diversity. Its predictions are averages of the constituent tree predictions. The leaf-size setting limits leaf complexity.
-- **Multilayer Perceptron (MLP):** a feedforward neural network with ReLU hidden activations, a linear regression output, Adam optimization, L2 regularization and early stopping. It learns nonlinear feature interactions.
-- **Histogram Gradient Boosting (HGB):** fits an additive sequence of trees to improve the current prediction. Histogram binning reduces split-search cost; each new tree corrects the previous ensemble's loss gradient (residual for squared loss). Learning rate controls update size, maximum leaf nodes controls tree complexity. Unlike Extra Trees, the trees are trained sequentially, not independently averaged.
-- **Gaussian Process Regression (GPR):** places a Gaussian process prior on the latent target function. The Matérn covariance captures smooth nonlinear dependencies between standardized inputs. The grid tunes the covariance length scale and diagonal noise parameter; the internal kernel optimizer is disabled so the same training-only CV protocol selects these values. The posterior mean is calculated using a Cholesky solve, without explicit matrix inversion. GPR offers model-based posterior uncertainty in principle, but this study compares point predictions and does not claim calibrated uncertainty.
-- **Dummy mean:** predicts the training-target mean for every sample. It has no tuned settings and is a reference, not an additional trained nonlinear model.
+
+### Kernel Ridge — smooth similarity
+
+KRR combines similarity to training observations with a regularization penalty. The RBF (radial basis function) kernel assigns higher similarity to nearby standardized inputs.
+
+<div class="equation-block"><div class="equation-label">RBF similarity and fitted prediction (standardized coordinates)</div><div class="equation-line">k(x, x′) = exp(−γ‖x − x′‖²)</div><div class="equation-line">ŷ(x) = k(x, X)(K + αI)⁻¹y</div><div class="equation-note">X and y denote the standardized training inputs and target; K is the kernel matrix. α controls regularization, γ controls the similarity radius.</div></div>
+
+### Extra Trees — independent randomized trees
+
+Each regression tree learns feature partitions using randomized split thresholds. Averaging the trees reduces dependence on any single tree.
+
+<div class="equation-block"><div class="equation-label">Ensemble prediction</div><div class="equation-line">ŷ(x) = <span class="fraction"><span>Σ hₜ(x)</span><span>T</span></span></div><div class="equation-note">hₜ is one fitted tree and T is the number of trees. Maximum feature fraction and minimum leaf size control the search and complexity.</div></div>
+
+### Multilayer Perceptron — nonlinear neural network
+
+Hidden layers combine weighted inputs and nonlinear ReLU activations; the regression output is linear. Adam adjusts weights during training; L2 regularization and early stopping help control overfitting.
+
+<div class="equation-block"><div class="equation-label">Hidden-layer transformation</div><div class="equation-line">hₗ = ReLU(Wₗ hₗ₋₁ + bₗ)</div><div class="equation-note">W and b are learned weights and biases; ReLU replaces negative activations with zero. The selected architecture and regularization appear below.</div></div>
+
+### Histogram Gradient Boosting — sequential error correction
+
+Histogram binning reduces the cost of split search. New trees are trained sequentially to correct the loss gradient (the residual for squared loss), unlike independently randomized Extra Trees.
+
+<div class="equation-block"><div class="equation-label">Boosting update</div><div class="equation-line">Fₘ(x) = Fₘ₋₁(x) + η hₘ(x)</div><div class="equation-note">η is the learning rate; hₘ is the latest tree. The maximum leaf count controls tree complexity.</div></div>
+
+### Gaussian Process — covariance-based regression
+
+GPR uses a Gaussian process prior on the latent target function. The Matérn kernel describes covariance between standardized input vectors. The candidate length scale and diagonal noise variance are selected by training-only CV; the internal kernel optimizer is disabled.
+
+<div class="equation-block"><div class="equation-label">Posterior mean prediction (standardized coordinates)</div><div class="equation-line">ŷ(x) = k(x, X)(K + αI)⁻¹y</div><div class="equation-note">The expression represents a linear solve, not an explicit inverse. The implementation uses a Cholesky solve. This work assesses point prediction, not calibrated uncertainty.</div></div>
+
+### Dummy mean — benchmark reference
+
+Predict the training-target mean for every test sample. This intentionally simple reference has no tuned settings; its benchmark-relative R²_OS is zero by definition.
 
 KRR, MLP and GPR scale both input features and the target within each fit; predictions are inverse-transformed before scoring in the original target unit. Extra Trees and HGB use pipelines without scaling. The split is stratified by the target sign; the CV splitter is shuffled KFold (not stratified KFold). Each candidate uses the same training folds and mean absolute error. Hyperparameters are selected by the lowest mean CV MAE, never by test MAE. After the search, the best settings are refitted on the training data and the test predictions are evaluated. See [run.py](run.py) for complete search grids and fixed settings.
 
@@ -102,18 +170,7 @@ KRR, MLP and GPR scale both input features and the target within each fit; predi
 | Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
 | Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
 
-KRR and GPR have related kernel-matrix prediction equations but different modeling interpretations: the former solves a regularized regression objective, while the latter defines a prior and posterior distribution. The shared algebra is intentional, and their kernels and hyperparameters differ. The KRR RBF kernel is exp(−γ‖x−x′‖²); increasing γ narrows the similarity neighborhood. The Matérn kernel uses a characteristic length scale to describe covariance decay and a smoothness parameter to define its shape. Extra Trees predicts the arithmetic mean of independently randomized trees, whereas HGB adds trees sequentially to correct remaining loss gradients. MLP learns weighted nonlinear transformations with ReLU and a linear output; its layer sizes and regularization are selected in training CV. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
-
-## EDA decisions and validation protocol
-
-- No missing input values were found, so imputation was unnecessary.
-- Identical feature-vector duplicates were checked before splitting.
-- The redundant p1 feature was removed because power parameters sum to zero.
-- The target-derived stabf feature was excluded to prevent leakage.
-- Kernel Ridge, MLP and Gaussian Process use input and target scaling within each fit; Extra Trees and Histogram Gradient Boosting use pipelines without scaling.
-- A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.
-- The exploratory statistics summarize the full retained dataset descriptively; they are not fitted transformations or model selection scores. The same shuffled training-only KFold folds and MAE score apply to the dummy and all trained models. The displayed CV standard deviation describes fold-to-fold variability, not a confidence interval.
-- The instructor requested an expanded comparison after the original presentation. The original three model grids and the dataset split are unchanged; the new models and their grids were fixed before the expanded run. All five models were refit and evaluated under the same protocol. The original test outcomes had been observed previously; this reused holdout is not a new independent test.
+KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 ## Selected hyperparameters
 
@@ -248,7 +305,18 @@ This is the primary comparison table: every row uses the same split and CV folds
 
 ## Understanding the metrics
 
-Let y denote an actual target value, ŷ its predicted value, n the count of evaluated samples, and ȳ the mean of the actual values in that evaluation set.
+Let y denote an actual target value, ŷ its prediction, n the count of evaluated samples and ȳ the evaluation-set mean.
+
+<div class="equation-block">
+  <div class="equation-label">Mean absolute error (MAE, s⁻¹) — primary model-selection metric</div>
+  <div class="equation-line">MAE = <span class="fraction"><span>Σ abs(ŷᵢ − yᵢ)</span><span>n</span></span></div>
+  <div class="equation-label">Root mean squared error (RMSE, s⁻¹)</div>
+  <div class="equation-line">RMSE = √[Σ(ŷᵢ − yᵢ)² / n]</div>
+  <div class="equation-label">Standard test coefficient of determination (dimensionless)</div>
+  <div class="equation-line">R² = 1 − <span class="fraction"><span>Σ(ŷᵢ − yᵢ)²</span><span>Σ(yᵢ − ȳ)²</span></span></div>
+  <div class="equation-label">Benchmark-relative test R²_OS (dimensionless)</div>
+  <div class="equation-line">R²<sub>OS</sub> = 1 − <span class="fraction"><span>SSE<sub>model</sub></span><span>SSE<sub>training-mean dummy</sub></span></span></div>
+</div>
 
 | Metric | Definition | Interpretation |
 |---|---|---|
@@ -281,6 +349,13 @@ These quantities are generated from the same saved RMSE values and the independe
 | Test-mean SST (s⁻²) | 2.78282774 |
 | Test R²_OS vs training-mean dummy (dimensionless) | 0.961514113 |
 | Standard test R² (dimensionless) | 0.961512615 |
+
+<div class="equation-block">
+  <div class="equation-label">Substitute the selected model's recorded values (rounded here only for reading)</div>
+  <div class="equation-line">SSE<sub>model</sub> = 2,000 × (0.00731791509)² = 0.107103763 s⁻²</div>
+  <div class="equation-line">R²<sub>OS</sub> = 1 − <span class="fraction"><span>0.107103763</span><span>2.78293606</span></span> ≈ 0.961514113</div>
+  <div class="equation-line">R² = 1 − <span class="fraction"><span>0.107103763</span><span>2.78282774</span></span> ≈ 0.961512615</div>
+</div>
 
 SSE = count × RMSE². The training-mean benchmark is a feasible prediction using training labels alone; the test-mean reference only defines the conventional score. Both scores are independently computed and explicitly named. The standard dummy result is retained in the raw outputs, not relabelled as zero.
 
