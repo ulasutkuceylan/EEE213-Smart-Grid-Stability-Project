@@ -1,5 +1,28 @@
 # EEE213 Smart Grid Stability Prediction and Nonlinear Numerical Analysis
-The experiments were performed using Python 3.13.1. Use Python 3.13.1 with the pinned dependencies in requirements.txt. Install requirements, download the UCI CSV if necessary, and run `python run.py` from this directory. The script generates all five required Markdown pages, figures, JSON and console output. `python verify_outputs.py` checks consistency; `python verify_outputs.py --reproduce` reruns and compares key metrics. Do not submit before the ML run is complete and you have reviewed all pages, interpreted the results, updated the AI disclosure, and recorded your presentation. Pages: main branch, /(root). The numerical study is a separate power flow example, not the dataset simulator. Exact KRR may be memory intensive; close other programs before running. All three models use the same split and CV folds. No separate Gradient Descent experiment.
+
+The project compares Newton–Raphson and Broyden for a separate nonlinear AC power-flow problem, and five regressors for the UCI Electrical Grid Stability Simulated Data: Kernel Ridge, Extra Trees, Multilayer Perceptron, Histogram Gradient Boosting, and Gaussian Process Regression with Matérn covariance. The mean-only dummy is a reference, not a sixth fitted method.
+
+The original comparison ran on Windows with Python 3.13.1. After instructor feedback the expanded comparison was executed in a Python 3.12 environment with the same pinned package versions. The exact runtime version is recorded in results.json. The original split and original three model grids are retained; the expanded study reuses the previously observed test set, not a new independent holdout.
+
+## Reproduction
+
+Install the pinned dependencies and run from the repository root:
+
+```bash
+python -m pip install -r requirements.txt
+python run.py
+python verify_outputs.py
+python verify_outputs.py --check-site
+```
+
+For a clean rerun that compares saved metrics:
+
+```bash
+python verify_outputs.py --reproduce
+```
+
+Exact Kernel Ridge and Gaussian Process use dense kernel matrices and may be memory intensive. The experiment caps numerical-library threads; the run can take several minutes. Small numerical or optimization differences across platforms may occur. The numerical study does not reproduce the dataset's dynamic simulator. There is no separate Gradient Descent numerical experiment.
 
 ## Formatting-only regeneration
-Run `python run.py --site-only` to rebuild the Markdown pages from the existing `results.json` without retraining the models or changing the saved results or plots. The Jekyll layout and stylesheet control the public site appearance; the original URLs remain unchanged.
+
+Run `python run.py --site-only` to regenerate the Markdown pages and print the additional comparisons and independent dummy R² audit without retraining from scratch. GitHub Pages builds from `main`, repository root; the public page addresses are unchanged. The original presentation video is retained and explicitly labelled as predating the five-model extension.

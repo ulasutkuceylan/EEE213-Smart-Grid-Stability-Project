@@ -12,22 +12,22 @@
     },
     "solvers": {
       "Newton\u2013Raphson": {
-        "voltage_pu": 0.739007765357282,
-        "angle_rad": -0.44783277343555483,
-        "angle_deg": -25.6589278454957,
+        "voltage_pu": 0.7390077653572817,
+        "angle_rad": -0.447832773435555,
+        "angle_deg": -25.65892784549571,
         "iterations_count": 6,
         "residual_pu": 9.992007221626409e-16,
-        "voltage_check_abs_pu": 1.4432899320127035e-15,
-        "angle_check_abs_rad": 1.5543122344752192e-15
+        "voltage_check_abs_pu": 1.2212453270876722e-15,
+        "angle_check_abs_rad": 1.3877787807814457e-15
       },
       "Broyden": {
-        "voltage_pu": 0.7390077653617017,
-        "angle_rad": -0.44783277343138156,
-        "angle_deg": -25.65892784525659,
+        "voltage_pu": 0.7390077653617018,
+        "angle_rad": -0.4478327734313815,
+        "angle_deg": -25.658927845256585,
         "iterations_count": 9,
-        "residual_pu": 3.033406859032084e-12,
-        "voltage_check_abs_pu": 4.421130128662298e-12,
-        "angle_check_abs_rad": 4.174827150649207e-12
+        "residual_pu": 3.0336844147882402e-12,
+        "voltage_check_abs_pu": 4.421241150964761e-12,
+        "angle_check_abs_rad": 4.174882661800439e-12
       }
     },
     "independent_check": {
@@ -40,23 +40,23 @@
       "Newton\u2013Raphson": [
         0.8,
         0.14768208021863016,
-        0.02706507520403273,
-        0.0028669829434884164,
+        0.027065075204033007,
+        0.0028669829434883054,
         4.782393892432957e-05,
-        1.303219832049507e-08,
+        1.3032198431517372e-08,
         9.992007221626409e-16
       ],
       "Broyden": [
         0.8,
         0.14768208021863016,
         0.06460671358650216,
-        0.014416866909434944,
-        0.003217314844070396,
-        0.00016645628940037405,
-        9.241710204888065e-07,
-        9.471662509863421e-08,
+        0.014416866909434667,
+        0.003217314844070285,
+        0.0001664562894005961,
+        9.241710203777842e-07,
+        9.471662537618997e-08,
         1.989067383023624e-08,
-        3.033406859032084e-12
+        3.0336844147882402e-12
       ]
     },
     "finite_difference_check": {
@@ -68,7 +68,7 @@
           "max_voltage_column_error_pu_per_pu": 7.188916129052814e-11
         },
         "Verified solution": {
-          "max_angle_column_error_pu_per_rad": 1.4440737494680889e-10,
+          "max_angle_column_error_pu_per_rad": 8.889622371555106e-11,
           "max_voltage_column_error_pu_per_pu": 1.6957923953953014e-10
         }
       }
@@ -86,33 +86,33 @@
       },
       {
         "iteration_count": 2,
-        "Newton\u2013Raphson": 0.02706507520403273,
+        "Newton\u2013Raphson": 0.027065075204033007,
         "Broyden": 0.06460671358650216
       },
       {
         "iteration_count": 3,
-        "Newton\u2013Raphson": 0.0028669829434884164,
-        "Broyden": 0.014416866909434944
+        "Newton\u2013Raphson": 0.0028669829434883054,
+        "Broyden": 0.014416866909434667
       },
       {
         "iteration_count": 4,
         "Newton\u2013Raphson": 4.782393892432957e-05,
-        "Broyden": 0.003217314844070396
+        "Broyden": 0.003217314844070285
       },
       {
         "iteration_count": 5,
-        "Newton\u2013Raphson": 1.303219832049507e-08,
-        "Broyden": 0.00016645628940037405
+        "Newton\u2013Raphson": 1.3032198431517372e-08,
+        "Broyden": 0.0001664562894005961
       },
       {
         "iteration_count": 6,
         "Newton\u2013Raphson": 9.992007221626409e-16,
-        "Broyden": 9.241710204888065e-07
+        "Broyden": 9.241710203777842e-07
       },
       {
         "iteration_count": 7,
         "Newton\u2013Raphson": null,
-        "Broyden": 9.471662509863421e-08
+        "Broyden": 9.471662537618997e-08
       },
       {
         "iteration_count": 8,
@@ -122,7 +122,7 @@
       {
         "iteration_count": 9,
         "Newton\u2013Raphson": null,
-        "Broyden": 3.033406859032084e-12
+        "Broyden": 3.0336844147882402e-12
       }
     ]
   },
@@ -153,7 +153,7 @@
       "near_boundary_threshold_s^-1": 0.01,
       "seed_dimensionless": 42,
       "folds_count": 5,
-      "sha256": "7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83"
+      "sha256": "02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255"
     },
     "baseline_reference_only": {
       "MAE_s^-1": 0.031507112430801024,
@@ -170,71 +170,71 @@
     "learning_curve_diagnostics": [
       {
         "training_count": 1280,
-        "training_MAE_s^-1": 0.002737539501472143,
-        "validation_MAE_s^-1": 0.007952879610734386,
-        "validation_sd_s^-1": 0.000112017040722015,
-        "gap_s^-1": 0.005215340109262243
+        "training_MAE_s^-1": 0.003190662808562215,
+        "validation_MAE_s^-1": 0.006510629709928703,
+        "validation_sd_s^-1": 0.00010482975255852657,
+        "gap_s^-1": 0.003319966901366488
       },
       {
         "training_count": 2560,
-        "training_MAE_s^-1": 0.0031979072962264017,
-        "validation_MAE_s^-1": 0.006394916850013106,
-        "validation_sd_s^-1": 0.00026509856178404893,
-        "gap_s^-1": 0.0031970095537867046
+        "training_MAE_s^-1": 0.0032309265806888124,
+        "validation_MAE_s^-1": 0.005639634795664521,
+        "validation_sd_s^-1": 0.00016922527762330196,
+        "gap_s^-1": 0.002408708214975709
       },
       {
         "training_count": 3840,
-        "training_MAE_s^-1": 0.0031362083106294208,
-        "validation_MAE_s^-1": 0.005773205489803176,
-        "validation_sd_s^-1": 0.00011729453675953453,
-        "gap_s^-1": 0.0026369971791737556
+        "training_MAE_s^-1": 0.0032308728847702645,
+        "validation_MAE_s^-1": 0.005217596841648171,
+        "validation_sd_s^-1": 0.00015401361644701295,
+        "gap_s^-1": 0.0019867239568779065
       },
       {
         "training_count": 5120,
-        "training_MAE_s^-1": 0.0034863097722783844,
-        "validation_MAE_s^-1": 0.005319835201728614,
-        "validation_sd_s^-1": 0.00013523117650771036,
-        "gap_s^-1": 0.0018335254294502296
+        "training_MAE_s^-1": 0.003213769270877521,
+        "validation_MAE_s^-1": 0.004990301858548263,
+        "validation_sd_s^-1": 0.00012171304792675373,
+        "gap_s^-1": 0.0017765325876707419
       },
       {
         "training_count": 6400,
-        "training_MAE_s^-1": 0.0031615797240412517,
-        "validation_MAE_s^-1": 0.005000569593845313,
-        "validation_sd_s^-1": 0.00016906640026078518,
-        "gap_s^-1": 0.0018389898698040613
+        "training_MAE_s^-1": 0.003206537147533754,
+        "validation_MAE_s^-1": 0.0047913108153457605,
+        "validation_sd_s^-1": 6.96260997718407e-05,
+        "gap_s^-1": 0.0015847736678120065
       }
     ],
     "residual_diagnostics": {
-      "mean_error_s^-1": 0.0002516917541294417,
-      "median_error_s^-1": -0.00012363443316811928,
-      "error_sd_s^-1": 0.006984187197721018,
-      "error_5th_percentile_s^-1": -0.009686328257836156,
-      "error_95th_percentile_s^-1": 0.011074613283290576,
-      "correlation_with_predictions_dimensionless": -0.02233219649993688
+      "mean_error_s^-1": 8.817857298141443e-05,
+      "median_error_s^-1": -0.00022137480841586104,
+      "error_sd_s^-1": 0.007317383811761247,
+      "error_5th_percentile_s^-1": -0.010524303907908409,
+      "error_95th_percentile_s^-1": 0.012456315495221176,
+      "correlation_with_predictions_dimensionless": 0.002834327181032598
     },
     "models": {
       "Kernel Ridge Regression": {
-        "CV_MAE_s^-1": 0.004937125078214144,
-        "CV_MAE_std_s^-1": 5.174562393832937e-05,
+        "CV_MAE_s^-1": 0.004937125078214142,
+        "CV_MAE_std_s^-1": 5.1745623938314596e-05,
         "best_parameters": {
           "regressor__kernelridge__alpha": 0.1,
           "regressor__kernelridge__gamma": 0.1
         },
         "candidate_count": 4,
-        "MAE_s^-1": 0.004775098107078622,
-        "RMSE_s^-1": 0.007421233319045142,
-        "R2_dimensionless": 0.9604181723253423,
-        "train_MAE_s^-1": 0.0031303825011615868,
-        "near_boundary_MAE_s^-1": 0.0033294912678876252,
+        "MAE_s^-1": 0.004775098107078617,
+        "RMSE_s^-1": 0.007421233319045124,
+        "R2_dimensionless": 0.9604181723253425,
+        "train_MAE_s^-1": 0.00313038250116158,
+        "near_boundary_MAE_s^-1": 0.0033294912678875966,
         "balanced_accuracy_dimensionless": 0.9715573529157069,
         "false_stable_count": 25,
         "unstable_recall_dimensionless": 0.9804075235109718,
-        "generalization_gap_s^-1": 0.0016447156059170354,
-        "baseline_improvement_percent": 84.84438039961245
+        "generalization_gap_s^-1": 0.0016447156059170372,
+        "baseline_improvement_percent": 84.84438039961246
       },
       "Extra Trees Regression": {
-        "CV_MAE_s^-1": 0.00831824371906157,
-        "CV_MAE_std_s^-1": 0.00017699200269458777,
+        "CV_MAE_s^-1": 0.008318243719061568,
+        "CV_MAE_std_s^-1": 0.00017699200269458766,
         "best_parameters": {
           "extratreesregressor__max_features": 1.0,
           "extratreesregressor__min_samples_leaf": 1
@@ -272,22 +272,60 @@
         "unstable_recall_dimensionless": 0.9835423197492164,
         "generalization_gap_s^-1": 0.0018277075131783779,
         "baseline_improvement_percent": 85.04622134273751
+      },
+      "Histogram Gradient Boosting": {
+        "CV_MAE_s^-1": 0.005904989236759014,
+        "CV_MAE_std_s^-1": 0.00010989809677931553,
+        "best_parameters": {
+          "histgradientboostingregressor__learning_rate": 0.1,
+          "histgradientboostingregressor__max_leaf_nodes": 31
+        },
+        "candidate_count": 4,
+        "MAE_s^-1": 0.00563276296646937,
+        "RMSE_s^-1": 0.007594235860808424,
+        "R2_dimensionless": 0.9585512121115008,
+        "train_MAE_s^-1": 0.002093957275540554,
+        "near_boundary_MAE_s^-1": 0.005251723157310364,
+        "balanced_accuracy_dimensionless": 0.94438334574551,
+        "false_stable_count": 45,
+        "unstable_recall_dimensionless": 0.9647335423197492,
+        "generalization_gap_s^-1": 0.0035388056909288162,
+        "baseline_improvement_percent": 82.12224944815051
+      },
+      "Gaussian Process Regression": {
+        "CV_MAE_s^-1": 0.004791310815345627,
+        "CV_MAE_std_s^-1": 6.962609977165871e-05,
+        "best_parameters": {
+          "regressor__gaussianprocessregressor__alpha": 0.03,
+          "regressor__gaussianprocessregressor__kernel__length_scale": 5.0
+        },
+        "candidate_count": 4,
+        "MAE_s^-1": 0.004670942221704997,
+        "RMSE_s^-1": 0.0073179150930684205,
+        "R2_dimensionless": 0.9615126149642897,
+        "train_MAE_s^-1": 0.003203240199530265,
+        "near_boundary_MAE_s^-1": 0.00323311095919092,
+        "balanced_accuracy_dimensionless": 0.9758871819740558,
+        "false_stable_count": 21,
+        "unstable_recall_dimensionless": 0.9835423197492164,
+        "generalization_gap_s^-1": 0.001467702022174732,
+        "baseline_improvement_percent": 85.17495936206856
       }
     },
-    "selected_by_CV_MAE": "Multilayer Perceptron",
-    "lowest_test_MAE": "Multilayer Perceptron",
+    "selected_by_CV_MAE": "Gaussian Process Regression",
+    "lowest_test_MAE": "Gaussian Process Regression",
     "permutation_importance_s^-1": {
-      "tau4": 0.011454138133814452,
-      "tau3": 0.011173142058658225,
-      "tau1": 0.011097373847797288,
-      "tau2": 0.010570233339574126,
-      "g3": 0.010203716993167456,
-      "g2": 0.01018794345584149,
-      "g1": 0.010178732067856208,
-      "g4": 0.010103544474879336,
-      "p2": 6.729812244078148e-05,
-      "p3": 3.221158056332385e-05,
-      "p4": -4.5323379246836605e-05
+      "tau4": 0.01140602865506797,
+      "tau1": 0.01126962048044069,
+      "tau3": 0.011066822758811257,
+      "tau2": 0.010605299485248531,
+      "g3": 0.010346611470929051,
+      "g2": 0.010301649911743914,
+      "g4": 0.010258970410106432,
+      "g1": 0.01015666887981588,
+      "p3": 5.326952992185993e-05,
+      "p4": 1.0355802886620469e-05,
+      "p2": 2.749291283879289e-06
     },
     "eda": {
       "tau1": {
@@ -365,9 +403,145 @@
     }
   },
   "software": {
+    "Python": "3.12.16",
     "numpy": "2.3.5",
     "pandas": "2.2.3",
     "scikit-learn": "1.8.0",
-    "scipy": "1.17.0"
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8",
+    "threadpoolctl": "3.6.0"
+  }
+}
+
+Report checks:
+{
+  "model_count": 5,
+  "MSE_skill_vs_training_mean_dummy_dimensionless": {
+    "Dummy mean": 0.0,
+    "Kernel Ridge Regression": 0.9604197129587403,
+    "Extra Trees Regression": 0.9186890102203371,
+    "Multilayer Perceptron": 0.9648987841959265,
+    "Histogram Gradient Boosting": 0.9585528254121155,
+    "Gaussian Process Regression": 0.9615141129989754
+  },
+  "dummy_R2_dimensionless": -3.892426035534413e-05,
+  "dummy_R2_decimal": "-0.0000389243",
+  "dummy_R2_independent_audit": {
+    "training_target_mean_s^-1": 0.015684355505480998,
+    "test_target_mean_s^-1": 0.015917077991905736,
+    "test_SSE_s^-2": 2.782936056946425,
+    "test_SST_s^-2": 2.782827737435049,
+    "SSE_over_SST_dimensionless": 1.0000389242603553,
+    "training_R2_dimensionless": 0.0,
+    "test_R2_dimensionless": -3.892426035534413e-05,
+    "test_MAE_s^-1": 0.031507112430801024,
+    "dataset_LF_SHA256": "02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255",
+    "dataset_CRLF_SHA256": "7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83"
+  },
+  "CV_rank": [
+    "Gaussian Process Regression",
+    "Multilayer Perceptron",
+    "Kernel Ridge Regression",
+    "Histogram Gradient Boosting",
+    "Extra Trees Regression"
+  ],
+  "test_MAE_rank": [
+    "Gaussian Process Regression",
+    "Multilayer Perceptron",
+    "Kernel Ridge Regression",
+    "Histogram Gradient Boosting",
+    "Extra Trees Regression"
+  ],
+  "search_grids": {
+    "Kernel Ridge Regression": {
+      "regressor__kernelridge__alpha": [
+        0.01,
+        0.1
+      ],
+      "regressor__kernelridge__gamma": [
+        0.02,
+        0.1
+      ]
+    },
+    "Extra Trees Regression": {
+      "extratreesregressor__max_features": [
+        0.7,
+        1.0
+      ],
+      "extratreesregressor__min_samples_leaf": [
+        1,
+        3
+      ]
+    },
+    "Multilayer Perceptron": {
+      "regressor__mlpregressor__hidden_layer_sizes": [
+        [
+          64,
+          32
+        ],
+        [
+          128,
+          64
+        ]
+      ],
+      "regressor__mlpregressor__alpha": [
+        0.0001,
+        0.001
+      ]
+    },
+    "Histogram Gradient Boosting": {
+      "histgradientboostingregressor__learning_rate": [
+        0.05,
+        0.1
+      ],
+      "histgradientboostingregressor__max_leaf_nodes": [
+        15,
+        31
+      ]
+    },
+    "Gaussian Process Regression": {
+      "regressor__gaussianprocessregressor__kernel__length_scale": [
+        2.0,
+        5.0
+      ],
+      "regressor__gaussianprocessregressor__alpha": [
+        0.001,
+        0.03
+      ]
+    }
+  },
+  "random_seed_locations": [
+    "train_test_split",
+    "shuffled KFold",
+    "ExtraTreesRegressor",
+    "MLPRegressor",
+    "HistGradientBoostingRegressor",
+    "GaussianProcessRegressor (optimizer disabled)",
+    "learning_curve shuffle",
+    "permutation_importance"
+  ],
+  "number_of_permutation_repeats_count": 5,
+  "CV_runner_up_minus_winner_MAE_s^-1": 0.0001427646924203642,
+  "validation_MAE_change_s^-1": -0.0017193188945829425,
+  "learning_curve_gap_change_s^-1": -0.0017351932335544816,
+  "fixed_model_settings": {
+    "Histogram Gradient Boosting": {
+      "maximum_boosting_iterations_count": 400,
+      "minimum_leaf_samples_count": 20,
+      "l2_regularization_dimensionless": 0.1,
+      "early_stopping": false
+    },
+    "Gaussian Process Regression": {
+      "Matern_nu_dimensionless": 2.5,
+      "kernel_optimizer": "None (grid-selected)"
+    }
+  },
+  "required_package_versions": {
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scipy": "1.17.0",
+    "scikit-learn": "1.8.0",
+    "matplotlib": "3.10.8",
+    "threadpoolctl": "3.6.0"
   }
 }

@@ -13,6 +13,6 @@ title: "Presentation"
 [Week 10 PowerPoint](https://github.com/ulasutkuceylan/EEE213-Ulas-Utku-Ceylan-HW1/blob/main/week10/slides/EEE213_Week10_RBF_SVR_13slides_Hyperparameterization_Ulas_Utku_Ceylan.pptx)
 
 ## Final walkthrough
-[Final project presentation video (YouTube)](https://youtu.be/Xnp0TiW7IRY)
+[Original project presentation video (YouTube)](https://youtu.be/Xnp0TiW7IRY)
 
-The walkthrough covers the numerical power-flow problem, independent verification, dataset, model comparison, diagnostic findings and reproducibility. The previous course slides above remain available as a separate resource.
+The recorded walkthrough predates the instructor-requested expansion from the original three regressors to five. It remains available as the original presentation record; the current [model page](model.html) is the authoritative expanded comparison, including Histogram Gradient Boosting and Gaussian Process Regression. The earlier Week 10 slides remain a separate resource.
