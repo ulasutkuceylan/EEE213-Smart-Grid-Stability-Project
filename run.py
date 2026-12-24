@@ -340,6 +340,10 @@ def fmt(v):
     if isinstance(v,(list,tuple)): return ', '.join(fmt(x) for x in v)
     return str(v)
 
+def eda_fmt(value):
+    """Display EDA quantities to four decimal places; retain full precision in JSON."""
+    return f'{value:.4f}'.replace('-', '−')
+
 def metric_fmt(key, val):
     # R² is dimensionless, not a percentage. Keep the sign and small nonzero values visible.
     if key in ('R2_dimensionless', 'test_R2_OS_dimensionless'):
@@ -581,8 +585,8 @@ def page(name,title,body,experiment=None):
     nav='[Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)'.strip()
     if name in ('numerical.md','model.md'):
         links = {
-            'numerical.md': [('Problem and equations','problem-and-equations'),('Solver comparison','solver-comparison'),('Newton–Raphson','newtonraphson'),('Broyden','broyden'),('Independent verification','independent-verification'),('Worked first iteration','worked-first-iteration-and-power-check'),('Iteration history','iteration-history')],
-            'model.md': [('Data and task','data-and-task'),('Dataset audit','dataset-audit'),('Models and validation','models-and-validation'),('Selected hyperparameters','selected-hyperparameters'),('Unified model comparison','unified-model-comparison'),('Understanding the metrics','understanding-the-metrics'),('Mean baseline','mean-baseline'),('Learning curve','learning-curve'),('Quantitative residual analysis','quantitative-residual-analysis'),('Permutation importance','permutation-importance-for-the-cv-selected-model')]
+            'numerical.md': [('Problem and equations','problem-and-equations'),('Inputs','inputs'),('Solver algorithms','solver-algorithms'),('Worked first iteration','worked-first-iteration-and-power-check'),('Iteration history','iteration-history'),('Solver comparison','solver-comparison'),('Newton–Raphson','newtonraphson'),('Broyden','broyden'),('Independent verification','independent-verification'),('Jacobian check','finite-difference-jacobian-check'),('Physical interpretation','physical-interpretation')],
+            'model.md': [('Data and task','data-and-task'),('Dataset audit','dataset-audit'),('Exploratory statistics','exploratory-statistics'),('EDA and validation decisions','eda-decisions-and-validation-protocol'),('Models and validation','models-and-validation'),('Selected hyperparameters','selected-hyperparameters'),('Unified model comparison','unified-model-comparison'),('Understanding the metrics','understanding-the-metrics'),('Mean baseline','mean-baseline'),('Learning curve','learning-curve'),('Residual analysis','quantitative-residual-analysis'),('Permutation importance','permutation-importance-for-the-cv-selected-model'),('Conclusion','discussion-and-conclusion')]
         }[name]
         nav += '\n\n<div class="jump-links"><strong>On this page</strong>' + ''.join(f'<a href="#{anchor}">{label}</a>' for label,anchor in links) + '</div>' 
     (ROOT/name).write_text(f'---\nlayout: default\ntitle: "{title}"\n---\n\n# {title}\n\n{nav}\n\n{body}\n',encoding='utf-8')
@@ -590,7 +594,7 @@ def page(name,title,body,experiment=None):
 def site(r):
     n=r['numerical']; m=r.get('machine_learning'); a=n['solvers']['Newton–Raphson']; b=n['solvers']['Broyden']
     ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The expanded study compares Kernel Ridge, Extra Trees, Multilayer Perceptron, Histogram Gradient Boosting and Gaussian Process regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). The same test observations and training-mean dummy define benchmark-relative R²_OS; all reported main-table scores are between zero and one in this experiment. Simulated data cannot establish real-world reliability."
-    page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow operating point is calculated from specified active and reactive power injections using Newton–Raphson and Broyden, with an independent Brent check. This study is separate from the data-driven dynamic stability analysis. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## How the two studies are connected\nBoth studies concern computational analysis of electrical grids. The numerical study calculates a steady-state operating point from physical equations. The machine-learning study estimates a simulated dynamic-stability indicator from features. They answer different questions: the numerical voltage is not an input to the regressors, and numerical convergence is not evidence of dynamic stability.\n\n**Follow the evidence:** read the numerical inputs and residual checks, then the dataset and validation protocol, then the model comparison and diagnostic figures. The [code page](code.html) shows how to reproduce both studies from the included data.\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
+    page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow operating point is calculated from specified active and reactive power injections using Newton–Raphson and Broyden, with an independent Brent check. This study is separate from the data-driven dynamic stability analysis. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## How the two studies are connected\nBoth studies concern computational analysis of electrical grids. The numerical study calculates a steady-state operating point from physical equations. The machine-learning study estimates a simulated dynamic-stability indicator from features. They answer different questions: the numerical voltage is not an input to the regressors, and numerical convergence is not evidence of dynamic stability.\n\n**How to read this project:**\n\n- [Numerical study](numerical.html): start with the physical equations and inputs, follow the worked first update, and compare the convergence and verification evidence.\n- [Model study](model.html): start with the dataset and exploratory statistics, follow the training and cross-validation protocol, and compare the held-out results.\n- [Reproducibility](code.html): trace the results to Python, the included dataset, tables and figures.\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
     solver_comparison = '\n## Solver comparison\n\n| Result | Newton–Raphson | Broyden |\n|---|---:|---:|\n'
     for key in ('voltage_pu','angle_deg','iterations_count','residual_pu','voltage_check_abs_pu'):
         solver_comparison += f'| {display_label(key)} | {fmt(a[key])} | {fmt(b[key])} |\n'
@@ -598,35 +602,113 @@ def site(r):
     page('numerical.md','Nonlinear AC power flow',"""## Problem and equations
 A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
 
-**Notation:** E and V are voltage magnitudes; X is line reactance; P and Q are specified net active and reactive power injections. A negative injection represents consumption. Per-unit (p.u.) values are dimensionless ratios to base quantities; no absolute voltage in volts or power in watts is inferred because the base values are not specified.
+### Variables and sign convention
 
-`F1 = EV sin(δ)/X − P`
-
-`F2 = (V² − EV cos(δ))/X − Q`
-
-Here F1 and F2 are calculated minus specified power injections. The solution requires both mismatches to approach zero. The state vector is x = (δ, V); the residual vector is F = (F1, F2).
-
-The analytical Jacobian, differentiated with respect to the state variables, is:
-
-| Residual | Partial derivative w.r.t. δ | Partial derivative w.r.t. V |
+| Symbol | Meaning | Unit |
 |---|---|---|
-| F1 | EV cos(δ)/X | E sin(δ)/X |
-| F2 | EV sin(δ)/X | (2V − E cos(δ))/X |
+| E | Source voltage magnitude (specified) | p.u. |
+| X | Lossless line reactance (specified) | p.u. |
+| P, Q | Specified net active and reactive power injections | p.u. |
+| V | Receiving-bus voltage magnitude (unknown) | p.u. |
+| δ | Receiving-bus phase angle (unknown) | rad |
+| F₁, F₂ | Active and reactive power mismatches | p.u. |
 
-**Newton–Raphson:** Compute the current Jacobian J, solve J Δx = −F, and set x_new = x + Δx. Repeat until convergence.
+Negative injection represents consumption. Per-unit (p.u.) expresses a dimensionless ratio to a base quantity; absolute volts or watts cannot be inferred when the bases are unspecified.
 
-**Broyden:** Start with the same analytical Jacobian, then solve B Δx = −F. Update its approximation using `B_new = B + (y − Bs)sᵀ/(sᵀs)`, where s = Δx and y = F(x + s) − F(x). This avoids recalculating the complete Jacobian at each step.
+### Governing equations
 
-**Stopping rule:** max(|F1|, |F2|) ≤ tolerance (p.u.). The iteration count records updates after the initial guess, not the number of residual evaluations.
+<div class="equation-block">
+  <div class="equation-label">Calculated power injections</div>
+  <div class="equation-line">P<sub>calc</sub> = <span class="fraction"><span>EV sin(δ)</span><span>X</span></span></div>
+  <div class="equation-line">Q<sub>calc</sub> = <span class="fraction"><span>V² − EV cos(δ)</span><span>X</span></span></div>
+  <div class="equation-label">Residual equations to solve</div>
+  <div class="equation-line">F₁ = P<sub>calc</sub> − P = 0</div>
+  <div class="equation-line">F₂ = Q<sub>calc</sub> − Q = 0</div>
+</div>
+
+The state is x = (δ, V)ᵀ and the mismatch vector is F = (F₁, F₂)ᵀ. The goal is to make both residuals sufficiently small.
+
+### Analytical Jacobian
+
+Each entry is a partial derivative of one residual with respect to one state variable.
+
+| Residual | ∂F / ∂δ (p.u./rad) | ∂F / ∂V (p.u./p.u.) |
+|---|---|---|
+| F₁ | EV cos(δ)/X | E sin(δ)/X |
+| F₂ | EV sin(δ)/X | (2V − E cos(δ))/X |
+
+The derivative matrix tells the solver how the residuals change when the angle or voltage changes.
 
 ## Inputs
-"""+kv(n['inputs'])+solver_comparison+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"""\n## Independent verification\nRearrange the equations to obtain EV sin(δ) = XP and EV cos(δ) = V² − XQ. Squaring and adding eliminates δ. With u = V², solve `(u−XQ)²+(XP)²−E²u=0` on the high-voltage branch using the bracketed scalar Brent solver, independently of the two-variable Jacobian iteration.
+"""+kv(n['inputs'])+"""
+## Solver algorithms
 
-Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the original residual equations. The absolute angle and voltage differences from this check are reported in each solver table; agreeing on a root does not prove that it is unique or dynamically stable.\n\n"""+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
+Both methods use the same input data, initial state and stopping tolerance. Their difference is how the Jacobian is updated.
+
+### Newton–Raphson procedure
+
+1. Evaluate F(xₖ) and the analytical Jacobian J(xₖ).
+2. Solve the linear system for the correction Δxₖ.
+3. Add the correction to the state and reevaluate F.
+4. Stop when the residual criterion is satisfied; otherwise recompute J and repeat.
+
+<div class="equation-block">
+  <div class="equation-label">Newton correction and state update</div>
+  <div class="equation-line">J(xₖ) Δxₖ = −F(xₖ)</div>
+  <div class="equation-line">xₖ₊₁ = xₖ + Δxₖ</div>
+</div>
+
+### Broyden procedure
+
+1. Initialize B using the same analytical Jacobian.
+2. Solve B Δxₖ = −F(xₖ), then update x.
+3. Let s = Δxₖ and y = F(xₖ₊₁) − F(xₖ).
+4. Apply the rank-one update to the approximate Jacobian and repeat if needed.
+
+<div class="equation-block">
+  <div class="equation-label">Broyden correction and rank-one update</div>
+  <div class="equation-line">Bₖ Δxₖ = −F(xₖ)</div>
+  <div class="equation-line">Bₖ₊₁ = Bₖ + <span class="fraction"><span>(y − Bₖs)sᵀ</span><span>sᵀs</span></span></div>
+</div>
+
+<div class="callout">
+  <strong>Shared stopping rule</strong>
+  <div class="equation-line">max(abs(F₁), abs(F₂)) ≤ ε</div>
+  <p>ε is the specified tolerance in the input table. Iteration counts are state updates, not residual evaluations.</p>
+</div>
+"""+solver_comparison+'\n## Newton–Raphson\n'+kv(a)+'\n## Broyden\n'+kv(b)+"""\n## Independent verification\nThe independent Brent verification reduces the two-variable nonlinear system to a scalar equation.
+
+<div class="equation-block">
+  <div class="equation-label">Rearrange the power equations</div>
+  <div class="equation-line">EV sin(δ) = XP</div>
+  <div class="equation-line">EV cos(δ) = V² − XQ</div>
+  <div class="equation-label">Square, add, and set u = V²</div>
+  <div class="equation-line">(u − XQ)² + (XP)² − E²u = 0</div>
+  <div class="equation-label">Recover the state from the high-voltage root</div>
+  <div class="equation-line">V = √u</div>
+  <div class="equation-line">δ = atan2(XP, u − XQ)</div>
+</div>
+
+Brent's bracketed scalar solver finds the high-voltage root independently of the Jacobian iterations. Substitute the recovered voltage and angle into the original residual equations. The absolute angle and voltage differences from this check are reported in each solver table; agreeing on a root does not prove that it is unique or dynamically stable.\n\n"""+kv(n['independent_check'])+'\n![Residual convergence](figures/convergence.png)\n\nNewton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.')
 
     ev=numerical_evidence(n)
     extra = "\n## Worked first iteration and power check\n"
     extra += "Both algorithms start from the same exact Jacobian; therefore they take the same initial correction. The values below are recomputed, not illustrative estimates. In the Jacobian, columns correspond to angle (p.u./rad) and voltage (p.u./p.u.).\n\n"
+    extra += f'''<div class="equation-block">
+  <div class="equation-label">Insert the initial guess into the residual equations</div>
+  <div class="equation-line">F(x₀) = ({fmt(ev['initial_active_mismatch_pu'])}, {fmt(ev['initial_reactive_mismatch_pu'])})ᵀ p.u.</div>
+  <div class="equation-label">Solve J(x₀) Δx₀ = −F(x₀)</div>
+  <div class="equation-line">Δδ = {fmt(-ev['initial_active_mismatch_pu'])} / {fmt(ev['initial_analytic_J'][0][0])} = {fmt(ev['first_angle_correction_rad'])} rad</div>
+  <div class="equation-line">ΔV = {fmt(-ev['initial_reactive_mismatch_pu'])} / {fmt(ev['initial_analytic_J'][1][1])} = {fmt(ev['first_voltage_correction_pu'])} p.u.</div>
+  <div class="equation-label">Add the corrections and evaluate the new residual</div>
+  <div class="equation-line">δ = {fmt(n['inputs']['initial_angle_rad'])} + ({fmt(ev['first_angle_correction_rad'])}) = {fmt(ev['first_angle_rad'])} rad</div>
+  <div class="equation-line">V = {fmt(n['inputs']['initial_voltage_pu'])} + ({fmt(ev['first_voltage_correction_pu'])}) = {fmt(ev['first_voltage_pu'])} p.u.</div>
+  <div class="equation-line">max(abs(F₁), abs(F₂)) = {fmt(ev['first_residual_pu'])} p.u.</div>
+</div>
+
+These component-wise divisions apply to the diagonal Jacobian at this specific initial state; subsequent corrections solve the general coupled system.
+
+'''
     extra += kv({'Initial F1 (p.u.)':ev['initial_active_mismatch_pu'],'Initial F2 (p.u.)':ev['initial_reactive_mismatch_pu'],'Initial J, row F1':ev['initial_analytic_J'][0],'Initial J, row F2':ev['initial_analytic_J'][1],'First angle correction (rad)':ev['first_angle_correction_rad'],'First voltage correction (p.u.)':ev['first_voltage_correction_pu'],'Updated angle (rad)':ev['first_angle_rad'],'Updated voltage (p.u.)':ev['first_voltage_pu'],'Residual after first update (p.u.)':ev['first_residual_pu']})
     extra += "\nAfter this shared update, Newton recomputes the analytical Jacobian and Broyden uses its rank-one update. That explains why their later residuals differ. Near a regular solution Newton can converge quadratically; Broyden can converge superlinearly under appropriate assumptions. Iteration count alone is not a wall-clock benchmark.\n"
     extra += "\n### Independent Brent bracket and substitution\n"
@@ -634,7 +716,7 @@ Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the ori
     extra += kv({'Brent lower u (p.u.²)':ev['Brent_lower_u_pu_squared'],'Brent upper u (p.u.²)':ev['Brent_upper_u_pu_squared'],'Polynomial at lower endpoint (dimensionless)':ev['Brent_lower_polynomial_pu_squared'],'Polynomial at upper endpoint (dimensionless)':ev['Brent_upper_polynomial_pu_squared'],'Brent solution u = V² (p.u.²)':ev['Brent_u_solution_pu_squared'],'Recovered P (p.u.)':ev['recovered_active_power_pu'],'Recovered Q (p.u.)':ev['recovered_reactive_power_pu'],'Voltage drop from source (p.u.)':ev['voltage_drop_pu'],'Voltage drop relative to source (%)':ev['voltage_drop_percent_of_source']})
     extra += "\nThe computed P and Q match the specified injections in the input table. The voltage drop is a steady-state consequence of this assumed operating point, not a classification of grid stability.\n"
     extra += "\n## Finite-difference Jacobian check\n"
-    extra += "The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).\n\n"
+    extra += "The analytical Jacobian is independently checked by perturbing one state component at a time. Here eⱼ is the coordinate unit vector and h is the perturbation in that component's units.\n\n<div class=\"equation-block\"><div class=\"equation-label\">Centered finite-difference approximation</div><div class=\"equation-line\">J[:, j] ≈ <span class=\"fraction\"><span>F(x + heⱼ) − F(x − heⱼ)</span><span>2h</span></span></div></div>\n\n"
     fd = n["finite_difference_check"]
     extra += kv({"Angle perturbation (rad)": fd["angle_step_rad"], "Voltage perturbation (p.u.)": fd["voltage_step_pu"]})
     for label, values in fd["checks"].items():
@@ -651,6 +733,24 @@ Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the ori
 
     with (ROOT / "numerical.md").open("a", encoding="utf-8") as file:
         file.write(extra)
+    # Keep the existing page and subsection anchors while arranging execution order.
+    numerical_path=ROOT/'numerical.md'
+    content=numerical_path.read_text(encoding='utf-8')
+    prefix, numerical_body=content.split('## Problem and equations',1)
+    numerical_body='## Problem and equations'+numerical_body
+    import re
+    chart=re.search(r'!\[Residual convergence\]\(figures/convergence\.png\)\n\n\*Figure: [^\n]+\*', numerical_body)
+    if chart:
+        chart_text=chart.group()
+        numerical_body=numerical_body.replace(chart_text,'')
+        numerical_body=numerical_body.replace('## Physical interpretation',chart_text+'\n\n## Physical interpretation')
+    bracket=re.search(r'(?ms)^### Independent Brent bracket and substitution\n.*?(?=^## )', numerical_body)
+    if bracket:
+        bracket_text=bracket.group().rstrip()
+        numerical_body=numerical_body.replace(bracket.group(),'')
+        numerical_body=numerical_body.replace('## Worked first iteration and power check',bracket_text+'\n\n## Worked first iteration and power check')
+    numerical_body=reorder_sections(numerical_body, ['Problem and equations','Inputs','Solver algorithms','Worked first iteration and power check','Iteration history','Solver comparison','Newton–Raphson','Broyden','Independent verification','Finite-difference Jacobian check','Physical interpretation'])
+    numerical_path.write_text(prefix+numerical_body,encoding='utf-8')
 
     body='''## Data and task
 Arzamasov, V. (2018). [Electrical Grid Stability Simulated Data](https://doi.org/10.24432/C5PG66). UCI Machine Learning Repository. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data describe a simulated four-node grid, not field measurements.
@@ -673,12 +773,39 @@ The units are those of the underlying normalized delayed-control model, see [the
 The original CSV is retained under its attribution licence; all preprocessing occurs in memory.
 
 ## Models and validation
-- **Kernel Ridge Regression (KRR):** learns a regularized weighted combination of similarities, with the radial basis function (RBF) kernel. Alpha controls regularization and gamma controls the kernel's response to distance. The kernel is applied to standardized inputs.
-- **Extra Trees:** averages randomized regression trees; feature selection and randomly generated split thresholds introduce diversity. Its predictions are averages of the constituent tree predictions. The leaf-size setting limits leaf complexity.
-- **Multilayer Perceptron (MLP):** a feedforward neural network with ReLU hidden activations, a linear regression output, Adam optimization, L2 regularization and early stopping. It learns nonlinear feature interactions.
-- **Histogram Gradient Boosting (HGB):** fits an additive sequence of trees to improve the current prediction. Histogram binning reduces split-search cost; each new tree corrects the previous ensemble's loss gradient (residual for squared loss). Learning rate controls update size, maximum leaf nodes controls tree complexity. Unlike Extra Trees, the trees are trained sequentially, not independently averaged.
-- **Gaussian Process Regression (GPR):** places a Gaussian process prior on the latent target function. The Matérn covariance captures smooth nonlinear dependencies between standardized inputs. The grid tunes the covariance length scale and diagonal noise parameter; the internal kernel optimizer is disabled so the same training-only CV protocol selects these values. The posterior mean is calculated using a Cholesky solve, without explicit matrix inversion. GPR offers model-based posterior uncertainty in principle, but this study compares point predictions and does not claim calibrated uncertainty.
-- **Dummy mean:** predicts the training-target mean for every sample. It has no tuned settings and is a reference, not an additional trained nonlinear model.
+### Kernel Ridge — smooth similarity
+
+KRR combines similarity to training observations with a regularization penalty. The RBF (radial basis function) kernel assigns higher similarity to nearby standardized inputs.
+
+<div class="equation-block"><div class="equation-label">RBF similarity and fitted prediction (standardized coordinates)</div><div class="equation-line">k(x, x′) = exp(−γ‖x − x′‖²)</div><div class="equation-line">ŷ(x) = k(x, X)(K + αI)⁻¹y</div><div class="equation-note">X and y denote the standardized training inputs and target; K is the kernel matrix. α controls regularization, γ controls the similarity radius.</div></div>
+
+### Extra Trees — independent randomized trees
+
+Each regression tree learns feature partitions using randomized split thresholds. Averaging the trees reduces dependence on any single tree.
+
+<div class="equation-block"><div class="equation-label">Ensemble prediction</div><div class="equation-line">ŷ(x) = <span class="fraction"><span>Σ hₜ(x)</span><span>T</span></span></div><div class="equation-note">hₜ is one fitted tree and T is the number of trees. Maximum feature fraction and minimum leaf size control the search and complexity.</div></div>
+
+### Multilayer Perceptron — nonlinear neural network
+
+Hidden layers combine weighted inputs and nonlinear ReLU activations; the regression output is linear. Adam adjusts weights during training; L2 regularization and early stopping help control overfitting.
+
+<div class="equation-block"><div class="equation-label">Hidden-layer transformation</div><div class="equation-line">hₗ = ReLU(Wₗ hₗ₋₁ + bₗ)</div><div class="equation-note">W and b are learned weights and biases; ReLU replaces negative activations with zero. The selected architecture and regularization appear below.</div></div>
+
+### Histogram Gradient Boosting — sequential error correction
+
+Histogram binning reduces the cost of split search. New trees are trained sequentially to correct the loss gradient (the residual for squared loss), unlike independently randomized Extra Trees.
+
+<div class="equation-block"><div class="equation-label">Boosting update</div><div class="equation-line">Fₘ(x) = Fₘ₋₁(x) + η hₘ(x)</div><div class="equation-note">η is the learning rate; hₘ is the latest tree. The maximum leaf count controls tree complexity.</div></div>
+
+### Gaussian Process — covariance-based regression
+
+GPR uses a Gaussian process prior on the latent target function. The Matérn kernel describes covariance between standardized input vectors. The candidate length scale and diagonal noise variance are selected by training-only CV; the internal kernel optimizer is disabled.
+
+<div class="equation-block"><div class="equation-label">Posterior mean prediction (standardized coordinates)</div><div class="equation-line">ŷ(x) = k(x, X)(K + αI)⁻¹y</div><div class="equation-note">The expression represents a linear solve, not an explicit inverse. The implementation uses a Cholesky solve. This work assesses point prediction, not calibrated uncertainty.</div></div>
+
+### Dummy mean — benchmark reference
+
+Predict the training-target mean for every test sample. This intentionally simple reference has no tuned settings; its benchmark-relative R²_OS is zero by definition.
 
 KRR, MLP and GPR scale both input features and the target within each fit; predictions are inverse-transformed before scoring in the original target unit. Extra Trees and HGB use pipelines without scaling. The split is stratified by the target sign; the CV splitter is shuffled KFold (not stratified KFold). Each candidate uses the same training folds and mean absolute error. Hyperparameters are selected by the lowest mean CV MAE, never by test MAE. After the search, the best settings are refitted on the training data and the test predictions are evaluated. See [run.py](run.py) for complete search grids and fixed settings.
 
@@ -693,7 +820,7 @@ KRR, MLP and GPR scale both input features and the target within each fit; predi
 | Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
 | Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
 
-KRR and GPR have related kernel-matrix prediction equations but different modeling interpretations: the former solves a regularized regression objective, while the latter defines a prior and posterior distribution. The shared algebra is intentional, and their kernels and hyperparameters differ. The KRR RBF kernel is exp(−γ‖x−x′‖²); increasing γ narrows the similarity neighborhood. The Matérn kernel uses a characteristic length scale to describe covariance decay and a smoothness parameter to define its shape. Extra Trees predicts the arithmetic mean of independently randomized trees, whereas HGB adds trees sequentially to correct remaining loss gradients. MLP learns weighted nonlinear transformations with ReLU and a linear output; its layer sizes and regularization are selected in training CV. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
+KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 '''
     if m:
@@ -705,10 +832,48 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
         body+='| Split | Non-positive stab (count) | Positive stab (count) |\n|---|---:|---:|\n'
         body+=f"| Training | {fmt(audit['train_stable_count'])} | {fmt(audit['train_unstable_count'])} |\n| Test | {fmt(audit['test_stable_count'])} | {fmt(audit['test_unstable_count'])} |\n"
         body+='\nThe target sign is used only to stratify the random split and evaluate sign-based diagnostics; stabf is excluded from the features.\n'
-        body+='\n## Exploratory statistics\n| Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |\n|---|---|---:|---:|---:|---:|\n'
+        body += '''
+## Exploratory statistics
+
+Exploratory data analysis (EDA) describes the data before interpreting model results. This table reports the observed range, average and linear relationship between each retained variable and the target, stab. It helps check units and input scales, identify weak linear relationships and motivate nonlinear modelling. It is **not** a table of model accuracy, predictions or feature importance.
+
+<div class="explain-grid">
+  <div><strong>Min and max</strong><p>Smallest and largest observed values, in the variable's own unit.</p></div>
+  <div><strong>Mean</strong><p>Arithmetic average of the retained observations. It describes the centre of the observed values.</p></div>
+  <div><strong>Pearson r</strong><p>Signed, dimensionless linear association with stab: positive indicates a tendency to increase together; negative indicates an opposite tendency; near zero indicates little linear association.</p></div>
+</div>
+
+<div class="equation-block">
+  <div class="equation-label">Pearson correlation of a feature x with target y = stab</div>
+  <div class="equation-line">r = <span class="fraction"><span>Σ (xᵢ − x̄)(yᵢ − ȳ)</span><span>√[Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)²]</span></span></div>
+  <div class="equation-note">−1 ≤ r ≤ +1. This is a correlation coefficient, not the predictive R² score.</div>
+</div>
+
+The values below are rounded to four decimal places for legibility. Full-precision results are printed by the script and retained in [results.json](results.json) under machine_learning.eda.
+
+| Variable | Unit | Min | Max | Mean | Pearson r with stab (dimensionless) |
+|---|---|---:|---:|---:|---:|
+'''
         for c,d in m['eda'].items():
             unit='s' if c.startswith('tau') else 's⁻²' if c.startswith('p') else 's⁻¹'
-            body+='| '+' | '.join([c,unit,*[fmt(v) for v in d.values()]])+' |\n'
+            label='**stab (target)**' if c=='stab' else c
+            body+='| '+' | '.join([label,unit,*[eda_fmt(d[k]) for k in ('min','max','mean','correlation_with_stab')]])+' |\n'
+        eda=m['eda']
+        reaction=[eda[c]['correlation_with_stab'] for c in eda if c.startswith('tau')]
+        elasticity=[eda[c]['correlation_with_stab'] for c in eda if c.startswith('g')]
+        power=[abs(eda[c]['correlation_with_stab']) for c in eda if c.startswith('p')]
+        top=max(m['data']['features'],key=lambda c:abs(eda[c]['correlation_with_stab']))
+        body+=f'''
+### How to interpret this table
+
+- **Reaction delays (tau):** Pearson correlations range from {eda_fmt(min(reaction))} to {eda_fmt(max(reaction))}. In this dataset, larger delays tend to accompany higher stab, but the association is not strong enough to predict stability alone.
+- **Control coefficients (g):** correlations range from {eda_fmt(min(elasticity))} to {eda_fmt(max(elasticity))}; {top} has the largest absolute feature correlation ({eda_fmt(eda[top]['correlation_with_stab'])}).
+- **Power parameters (p):** the largest absolute correlation is {eda_fmt(max(power))}. This suggests weak individual linear association, not that power is physically irrelevant or has no nonlinear interactions.
+- **Target (stab):** its correlation with itself is {eda_fmt(eda['stab']['correlation_with_stab'])} by definition. It is included for descriptive context only and never used as an input feature.
+
+<div class="callout"><strong>Why retain the power features?</strong><p>Pearson r detects linear association only. A variable with small r may still help a nonlinear model through interactions. The EDA is descriptive across the retained dataset, not a fitted transformation or a test-based feature-selection rule. Only p1 (redundancy) and stabf (target leakage) are excluded. The later permutation-importance figure measures a different quantity: increase in model MAE after shuffling one fitted input.</p></div>
+'''
+
         body+='\n## Held-out and validation comparison\n| Metric | '+' | '.join(m['models'])+' |\n|---|'+'---:|'*len(m['models'])+'\n'
         for key,label,direction in METRICS:
             values=[v[key] for v in m['models'].values()]
@@ -782,14 +947,21 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
         top_r2=max(rows,key=lambda k:rows[k]['R2_dimensionless'])
         body += f"\n## Discussion and conclusion\n\n**Chosen model:** {chosen} minimizes mean training-only cross-validation MAE ({fmt(row['CV_MAE_s^-1'])} s⁻¹). Its test MAE is {fmt(row['MAE_s^-1'])} s⁻¹, test RMSE is {fmt(row['RMSE_s^-1'])} s⁻¹, and standard test R² is {metric_fmt('R2_dimensionless',row['R2_dimensionless'])} (dimensionless). Its MAE reduction versus the dummy is {fmt(row['baseline_improvement_percent'])}%. The lowest observed test MAE belongs to {m['lowest_test_MAE']}; the highest standard test R² belongs to {top_r2}. MAE weighs absolute errors equally, whereas RMSE and R² use squared errors. Different winners are therefore possible. These are observed results on the same split, not independent validation.\n\n**Engineering trade-off:** {near} achieves the smallest near-boundary MAE ({fmt(rows[near]['near_boundary_MAE_s^-1'])} s⁻¹), whereas the minimum false-stable count ({fmt(min_false)}) is attained by {unsafe}. The selected model produces {fmt(row['false_stable_count'])} false-stable predictions (count), so prediction error can still reverse the stability sign. No model is established as safe for autonomous real-world decisions.\n\n**Limitations:** The dataset is simulated and covers one model of grid topology and control. The five-model comparison extends the original study after feedback, so the original held-out sample was already observed; it is not a new independent test. New model choices and grids were fixed before running this extension; selection remains CV-only. Exact kernel training is computationally expensive. Generalization requires fresh simulation scenarios and real-system validation.\n\n"
         body += "\n## EDA decisions and validation protocol\n\n"
-        body += "- No missing input values were found, so imputation was unnecessary.\n"
-        body += "- Identical feature-vector duplicates were checked before splitting.\n"
-        body += "- The redundant p1 feature was removed because power parameters sum to zero.\n"
-        body += "- The target-derived stabf feature was excluded to prevent leakage.\n"
-        body += "- Kernel Ridge, MLP and Gaussian Process use input and target scaling within each fit; Extra Trees and Histogram Gradient Boosting use pipelines without scaling.\n"
-        body += "- A stratified random split uses the stability-label sign, with the seed and split counts reported in the data audit.\n"
-        body += "- The exploratory statistics summarize the full retained dataset descriptively; they are not fitted transformations or model selection scores. The same shuffled training-only KFold folds and MAE score apply to the dummy and all trained models. The displayed CV standard deviation describes fold-to-fold variability, not a confidence interval.\n"
-        body += "- The instructor requested an expanded comparison after the original presentation. The original three model grids and the dataset split are unchanged; the new models and their grids were fixed before the expanded run. All five models were refit and evaluated under the same protocol. The original test outcomes had been observed previously; this reused holdout is not a new independent test.\n"
+        dat=m['data']
+        body += f'''### Training and evaluation workflow
+
+1. **Inspect and clean.** Check missing cells and duplicate feature vectors; no imputation was needed.
+2. **Define the inputs and target.** Exclude p1 because power balance makes it redundant; exclude stabf because it is derived from stab. Retain the remaining {fmt(dat['feature_count'])} features and continuous target stab.
+3. **Hold out the test data.** Use the original sign-stratified random split: {fmt(dat['train_count'])} training observations and {fmt(dat['test_count'])} test observations, random seed {fmt(dat['seed_dimensionless'])} (dimensionless).
+4. **Tune inside training data only.** Use {fmt(dat['folds_count'])} shuffled KFold folds. KRR, MLP and GPR scale inputs and target within each fit; Extra Trees and HGB do not require scaling. Evaluate every candidate by mean CV MAE.
+5. **Refit and evaluate.** Refit selected settings on the full training set, then calculate held-out MAE, RMSE, both R² definitions and sign-based diagnostics on the same test observations.
+6. **Interpret.** Inspect learning curve, residuals and permutation importance for the CV-selected model. Do not retune based on the test results.
+
+The exploratory statistics describe the full retained dataset; they are not a fitted transformation or a model-selection score. Cross-validation standard deviation describes fold-to-fold variability, not a confidence interval.
+
+The instructor requested an expanded comparison after the original presentation. The original three model grids and dataset split are unchanged; the new model grids were fixed before the expanded run. All five models were refit under the same protocol. The original test outcomes had already been observed; the reused holdout is not a new independent test.
+'''
+
 
         body += "\n## Unified model comparison\n"
         body += "The table is the central evidence for model choice. Every method uses the same training and test split; the mean-only dummy has no optimized hyperparameters. The chart immediately below uses the same stored MAE and R²_OS values.\n\n"
@@ -821,7 +993,18 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
 
 ## Understanding the metrics
 
-Let y denote an actual target value, ŷ its predicted value, n the count of evaluated samples, and ȳ the mean of the actual values in that evaluation set.
+Let y denote an actual target value, ŷ its prediction, n the count of evaluated samples and ȳ the evaluation-set mean.
+
+<div class="equation-block">
+  <div class="equation-label">Mean absolute error (MAE, s⁻¹) — primary model-selection metric</div>
+  <div class="equation-line">MAE = <span class="fraction"><span>Σ abs(ŷᵢ − yᵢ)</span><span>n</span></span></div>
+  <div class="equation-label">Root mean squared error (RMSE, s⁻¹)</div>
+  <div class="equation-line">RMSE = √[Σ(ŷᵢ − yᵢ)² / n]</div>
+  <div class="equation-label">Standard test coefficient of determination (dimensionless)</div>
+  <div class="equation-line">R² = 1 − <span class="fraction"><span>Σ(ŷᵢ − yᵢ)²</span><span>Σ(yᵢ − ȳ)²</span></span></div>
+  <div class="equation-label">Benchmark-relative test R²_OS (dimensionless)</div>
+  <div class="equation-line">R²<sub>OS</sub> = 1 − <span class="fraction"><span>SSE<sub>model</sub></span><span>SSE<sub>training-mean dummy</sub></span></span></div>
+</div>
 
 | Metric | Definition | Interpretation |
 |---|---|---|
@@ -845,6 +1028,13 @@ See also the [R² metric documentation for the installed scikit-learn release](h
         body += "\n### Worked score calculation: selected model\n\n"
         body += "These quantities are generated from the same saved RMSE values and the independently recomputed test baseline; the primary score and standard score use different denominators.\n\n"
         body += kv({'Test observations (count)':nt,'Selected model test RMSE (s⁻¹)':w['RMSE_s^-1'],'Selected model test SSE (s⁻²)':nt*w['RMSE_s^-1']**2,'Dummy test SSE (s⁻²)':audit['test_SSE_s^-2'],'Test-mean SST (s⁻²)':audit['test_SST_s^-2'],'test_R2_OS_dimensionless':w['test_R2_OS_dimensionless'],'R2_dimensionless':w['R2_dimensionless']})
+        body += f'''<div class="equation-block">
+  <div class="equation-label">Substitute the selected model's recorded values (rounded here only for reading)</div>
+  <div class="equation-line">SSE<sub>model</sub> = {fmt(nt)} × ({fmt(w['RMSE_s^-1'])})² = {fmt(nt*w['RMSE_s^-1']**2)} s⁻²</div>
+  <div class="equation-line">R²<sub>OS</sub> = 1 − <span class="fraction"><span>{fmt(nt*w['RMSE_s^-1']**2)}</span><span>{fmt(audit['test_SSE_s^-2'])}</span></span> ≈ {metric_fmt('test_R2_OS_dimensionless',w['test_R2_OS_dimensionless'])}</div>
+  <div class="equation-line">R² = 1 − <span class="fraction"><span>{fmt(nt*w['RMSE_s^-1']**2)}</span><span>{fmt(audit['test_SST_s^-2'])}</span></span> ≈ {metric_fmt('R2_dimensionless',w['R2_dimensionless'])}</div>
+</div>
+'''
         body += "\nSSE = count × RMSE². The training-mean benchmark is a feasible prediction using training labels alone; the test-mean reference only defines the conventional score. Both scores are independently computed and explicitly named. The standard dummy result is retained in the raw outputs, not relabelled as zero.\n"
         body += "\n## Learning curve\n"
         body += "\n![Learning curve](figures/learning_curve.png)\n"
@@ -870,7 +1060,7 @@ See also the [R² metric documentation for the installed scikit-learn release](h
             body=body.replace('## '+heading+'\n','## '+heading+'\n\n'+f'![{figure}](figures/{figure}.png)\n\n')
         body=reorder_sections(body, [
             'Data and task','Dataset audit','Exploratory statistics',
-            'Models and validation','EDA decisions and validation protocol','Selected hyperparameters',
+            'EDA decisions and validation protocol','Models and validation','Selected hyperparameters',
             'Unified model comparison','Understanding the metrics','Held-out and validation comparison','Mean baseline',
             'Evidence-based comparison','Learning curve','Quantitative residual analysis',
             'Permutation importance for the CV-selected model','Discussion and conclusion'])
@@ -896,7 +1086,11 @@ The recorded walkthrough predates the instructor-requested expansion from the or
 
 The updated written walkthrough is not a replacement for a newly recorded video. The linked video remains the earlier version.''')
     page('code.md','Code, sources and reproducibility', '''## Reproduce
-From the repository root:
+Choose the command sequence according to your purpose. The repository already contains the experiment outputs.
+
+### Full experiment and verification
+
+From the repository root, install the pinned packages, run the complete numerical and machine-learning experiment, and verify its saved results.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -904,7 +1098,9 @@ python run.py
 python verify_outputs.py
 ```
 
-To regenerate the site from existing saved results without retraining the models (the two summary figures are regenerated from recorded numerical results; other plots remain from the full experiment):
+### Documentation-only regeneration (no training)
+
+To rebuild the pages from existing saved results without retraining the models, use these commands. The two summary figures are regenerated from recorded results; other plots remain from the full experiment:
 
 ```bash
 python run.py --site-only
@@ -927,7 +1123,7 @@ The regeneration command prints the worked numerical values, model count, CV and
 | Conventional R², residual and sign metrics | ml(), mse_skill_score(), dummy_r2_audit(); machine_learning.models and baseline_reference_only |
 | Learning curve, residual diagnostics and importance | ml(); learning_curve_diagnostics, residual_diagnostics and permutation_importance_s^-1 |
 
-The primary test R²_OS is derived from each model's same-split RMSE and the fitted dummy RMSE. Every value in the summary tables is generated from the experiment or the independent audit; no displayed R² is clipped. The verification script checks the saved numerical residuals, both score definitions, model rankings, diagnostic identities, and regenerated pages.
+The primary test R²_OS is derived from each model's same-split RMSE and the fitted dummy RMSE. Every value in the summary tables is generated from the experiment or the independent audit; no displayed R² is clipped. The verification script checks the saved numerical residuals, both score definitions, model rankings, diagnostic identities, exploratory statistics recomputed from the CSV, and regenerated pages.
 
 ## References
 
@@ -958,7 +1154,7 @@ The primary test R²_OS is derived from each model's same-split RMSE and the fit
 [13] S. Hawinkel, W. Waegeman, and S. Maere, "Out-of-Sample R²: Estimation and Inference," The American Statistician, vol. 78, no. 1, pp. 15–25, 2024. doi: 10.1080/00031305.2023.2216252.
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, and checked consistency without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, improved the report layout and explained the EDA and worked equations. The readability revision regenerated the pages from saved results without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
 '''+ '\n## Software versions\n'+kv(r['software'])+'\nThe table above records the actual runtime versions of the expanded experiment. The earlier Windows experiment used a different Python interpreter version; the [repository README](README.md) explains both environments. The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).\n\n'+kv(report_summary(r).get('required_package_versions', {})))
 
     # Kramdown requires clear block boundaries, particularly around tables.

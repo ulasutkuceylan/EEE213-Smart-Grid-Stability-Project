@@ -40,6 +40,17 @@ for row in n['iteration_table']:
 for checks in n['finite_difference_check']['checks'].values():
     assert max(checks.values())<1e-6
 print('Numerical residual, first-iteration, Brent and Jacobian evidence checks passed.')
+# Recompute descriptive EDA independently from the same retained observations.
+eda_frame=run.load().drop_duplicates(subset=m['data']['features'])
+assert len(eda_frame)==m['data']['train_count']+m['data']['test_count']
+for col,row in m['eda'].items():
+    series=eda_frame[col]
+    calculated={'min':series.min(),'max':series.max(),'mean':series.mean(),
+                'correlation_with_stab':series.corr(eda_frame['stab'])}
+    for key,value in calculated.items():
+        assert math.isclose(float(value),row[key],rel_tol=1e-10,abs_tol=1e-12),(col,key)
+assert set(m['eda'])==set(m['data']['features'])|{'stab'}
+print(f"Exploratory statistics independently verified: {len(m['eda'])} variables; {len(eda_frame)} retained observations.")
 audit=run.dummy_r2_audit(r)
 assert audit['test_stable_count']+audit['test_unstable_count']==m['data']['test_count']
 assert audit['train_stable_count']+audit['train_unstable_count']==m['data']['train_count']

@@ -8,7 +8,11 @@ title: "Code, sources and reproducibility"
 [Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)
 
 ## Reproduce
-From the repository root:
+Choose the command sequence according to your purpose. The repository already contains the experiment outputs.
+
+### Full experiment and verification
+
+From the repository root, install the pinned packages, run the complete numerical and machine-learning experiment, and verify its saved results.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -16,7 +20,9 @@ python run.py
 python verify_outputs.py
 ```
 
-To regenerate the site from existing saved results without retraining the models (the two summary figures are regenerated from recorded numerical results; other plots remain from the full experiment):
+### Documentation-only regeneration (no training)
+
+To rebuild the pages from existing saved results without retraining the models, use these commands. The two summary figures are regenerated from recorded results; other plots remain from the full experiment:
 
 ```bash
 python run.py --site-only
@@ -39,7 +45,7 @@ The regeneration command prints the worked numerical values, model count, CV and
 | Conventional R², residual and sign metrics | ml(), mse_skill_score(), dummy_r2_audit(); machine_learning.models and baseline_reference_only |
 | Learning curve, residual diagnostics and importance | ml(); learning_curve_diagnostics, residual_diagnostics and permutation_importance_s^-1 |
 
-The primary test R²_OS is derived from each model's same-split RMSE and the fitted dummy RMSE. Every value in the summary tables is generated from the experiment or the independent audit; no displayed R² is clipped. The verification script checks the saved numerical residuals, both score definitions, model rankings, diagnostic identities, and regenerated pages.
+The primary test R²_OS is derived from each model's same-split RMSE and the fitted dummy RMSE. Every value in the summary tables is generated from the experiment or the independent audit; no displayed R² is clipped. The verification script checks the saved numerical residuals, both score definitions, model rankings, diagnostic identities, exploratory statistics recomputed from the CSV, and regenerated pages.
 
 ## References
 
@@ -93,4 +99,4 @@ The table above records the actual runtime versions of the expanded experiment. 
 | threadpoolctl | 3.6.0 |
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, and checked consistency without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, improved the report layout and explained the EDA and worked equations. The readability revision regenerated the pages from saved results without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
