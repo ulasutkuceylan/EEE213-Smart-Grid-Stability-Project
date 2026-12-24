@@ -279,7 +279,7 @@ LABELS = {
     'near_boundary_threshold_s^-1': 'Near-boundary threshold (s⁻¹)',
     'seed_dimensionless': 'Random seed (dimensionless)',
     'folds_count': 'Cross-validation folds (count)',
-    'sha256': 'Dataset SHA-256 checksum',
+    'sha256': 'Recorded experiment CSV SHA-256 (raw file bytes)',
     'candidate_count': 'Hyperparameter candidates (count)',
     'MAE_s^-1': 'Test MAE (s⁻¹)',
     'RMSE_s^-1': 'Test RMSE (s⁻¹)',
@@ -323,6 +323,51 @@ def metric_fmt(key, val):
         return f'{val:.10f}'.rstrip('0').rstrip('.').replace('-', '−')
     return fmt(val)
 
+def dummy_r2_audit(r):
+    """Recompute the mean baseline on the original split, without retraining ML models."""
+    m = r['machine_learning']
+    data = m['data']
+    if not DATA.is_file():
+        raise FileNotFoundError('The repository CSV is needed for the baseline audit.')
+    raw_bytes = DATA.read_bytes()
+    lf_bytes = raw_bytes.replace(b'\r\n', b'\n')
+    crlf_bytes = lf_bytes.replace(b'\n', b'\r\n')
+    lf_hash = hashlib.sha256(lf_bytes).hexdigest()
+    crlf_hash = hashlib.sha256(crlf_bytes).hexdigest()
+    assert data['sha256'] in (lf_hash, crlf_hash), 'Dataset content differs from the saved experiment'
+    df = pd.read_csv(DATA).drop_duplicates(subset=data['features'])
+    X, y = df[data['features']], df.stab
+    Xtr, Xte, ytr, yte = train_test_split(
+        X, y, test_size=data['test_count'], random_state=data['seed_dimensionless'],
+        stratify=y.gt(0))
+    assert len(ytr) == data['train_count'] and len(yte) == data['test_count']
+    baseline = DummyRegressor(strategy='mean').fit(Xtr, ytr)
+    yhat = baseline.predict(Xte)
+    y_test = np.asarray(yte)
+    sse = float(np.sum((y_test - yhat)**2))
+    sst = float(np.sum((y_test - y_test.mean())**2))
+    ratio = sse / sst
+    test_r2 = 1.0 - ratio
+    sklearn_r2 = float(r2_score(yte, yhat))
+    train_r2 = float(r2_score(ytr, baseline.predict(Xtr)))
+    saved = m['baseline_reference_only']
+    assert math.isclose(test_r2, sklearn_r2, rel_tol=1e-8, abs_tol=1e-12)
+    assert math.isclose(test_r2, saved['R2_dimensionless'], rel_tol=1e-7, abs_tol=1e-10)
+    assert math.isclose(float(mean_absolute_error(yte, yhat)), saved['MAE_s^-1'],
+                        rel_tol=1e-8, abs_tol=1e-10)
+    return {
+        'training_target_mean_s^-1': float(ytr.mean()),
+        'test_target_mean_s^-1': float(yte.mean()),
+        'test_SSE_s^-2': sse,
+        'test_SST_s^-2': sst,
+        'SSE_over_SST_dimensionless': ratio,
+        'training_R2_dimensionless': train_r2,
+        'test_R2_dimensionless': test_r2,
+        'test_MAE_s^-1': float(mean_absolute_error(yte, yhat)),
+        'dataset_LF_SHA256': lf_hash,
+        'dataset_CRLF_SHA256': crlf_hash,
+    }
+
 def report_summary(r):
     m = r.get('machine_learning')
     if not m:
@@ -333,6 +378,7 @@ def report_summary(r):
     return {
         'dummy_R2_dimensionless': base['R2_dimensionless'],
         'dummy_R2_decimal': f"{base['R2_dimensionless']:.10f}",
+        'dummy_R2_independent_audit': dummy_r2_audit(r),
         'KRR_minus_MLP_CV_MAE_s^-1': krr['CV_MAE_s^-1'] - mlp['CV_MAE_s^-1'],
         'KRR_minus_MLP_test_MAE_s^-1': krr['MAE_s^-1'] - mlp['MAE_s^-1'],
         'MLP_improvement_over_dummy_MAE_percent': mlp['baseline_improvement_percent'],
@@ -480,7 +526,11 @@ KRR and MLP scale both input features and the target within each fit; prediction
 
 '''
     if m:
-        body+='## Dataset audit\n'+kv(m['data'])+'\n## Exploratory statistics\n| Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |\n|---|---|---:|---:|---:|---:|\n'
+        audit=report_summary(r)['dummy_R2_independent_audit']
+        body+='## Dataset audit\n'+kv(m['data'])+'\n'
+        body+='The CSV in Git uses LF line endings, while the original Windows execution used CRLF line endings. The raw checksum recorded by an experiment can depend on its checkout environment. The two canonical byte-level checksums differ only by line endings, and the recorded checksum must match one of them before recomputing the baseline.\n\n'
+        body+=kv({'Canonical LF SHA-256':audit['dataset_LF_SHA256'], 'Canonical CRLF SHA-256':audit['dataset_CRLF_SHA256']})
+        body+='\n## Exploratory statistics\n| Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |\n|---|---|---:|---:|---:|---:|\n'
         for c,d in m['eda'].items():
             unit='s' if c.startswith('tau') else 's⁻²' if c.startswith('p') else 's⁻¹'
             body+='| '+' | '.join([c,unit,*[fmt(v) for v in d.values()]])+' |\n'
@@ -494,7 +544,23 @@ KRR and MLP scale both input features and the target within each fit; prediction
         for name,v in m['models'].items(): body+=f'\n### {name}\n'+kv({'candidate_count':v['candidate_count'], **{key.split('__')[-1]: value for key,value in v['best_parameters'].items()}})
         body+='\n## Mean baseline\n'+kv(m['baseline_reference_only'])
         base=m['baseline_reference_only']
-        body+=f"\n**Why is dummy R² negative?** The value is **{metric_fmt('R2_dimensionless',base['R2_dimensionless'])}** ({fmt(base['R2_dimensionless'])}), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It must not be rounded to zero or replaced by a positive number.\n\n"
+        body+=f"\n**Why is dummy test R² negative?** The value is **{metric_fmt('R2_dimensionless',base['R2_dimensionless'])}** ({fmt(base['R2_dimensionless'])}), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It is reported without clipping or changing the metric.\n\n"
+        audit=report_summary(r)['dummy_R2_independent_audit']
+        body+="### Independent numerical check of R²\n"
+        body+="The following values are recomputed directly from the repository CSV using the original split and the mean-only dummy. No complex model is retrained and no test data is used for fitting.\n\n"
+        body+="| Quantity | Value |\n|---|---:|\n"
+        for key,label in [
+            ('training_target_mean_s^-1','Training mean (s⁻¹)'),
+            ('test_target_mean_s^-1','Test mean (s⁻¹)'),
+            ('test_SSE_s^-2','Test SSE (s⁻²)'),
+            ('test_SST_s^-2','Test SST (s⁻²)'),
+            ('SSE_over_SST_dimensionless','SSE/SST (dimensionless)'),
+            ('training_R2_dimensionless','Dummy **training** R² (dimensionless)'),
+            ('test_R2_dimensionless','Dummy **test** R² (dimensionless)')]:
+            val=audit[key]
+            shown=(f'{val:.10f}'.rstrip('0').rstrip('.').replace('-', '−') if 'R2' in key or 'SSE_over' in key else f'{val:.12g}')
+            body+=f'| {label} | {shown} |\n'
+        body+="\nBecause the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.\n\n"
         body+="Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.\n"
         body+='\n## Evidence-based comparison\n'
         body+=f"Selected by training-only CV: **{m['selected_by_CV_MAE']}**. Lowest observed test MAE: **{m['lowest_test_MAE']}**. A different test winner is possible; do not retune using the test set.\n\n"
@@ -536,6 +602,8 @@ KRR and MLP scale both input features and the target within each fit; prediction
 
         body += """\nThis is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
+**Important: Which definition of R² is used?** All three trained models have test R² between zero and one. The mean-only dummy is not a fourth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage.
+
 ## Understanding the metrics
 
 Let y denote an actual target value, ŷ its predicted value, n the count of evaluated samples, and ȳ the mean of the actual values in that evaluation set.
@@ -551,9 +619,11 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 | False-stable count | Actual unstable (y > 0), predicted non-positive (ŷ ≤ 0) | An unsafe sign error; assess together with both class recalls. |
 | Baseline improvement (%) | 100 × (1 − model test MAE / dummy test MAE) | Relative reduction in MAE, not percent accuracy. |
 
+**When is the range 0–1 guaranteed?** For ordinary least squares with an intercept, evaluated on the same nonconstant training data used for fitting, the residual squared error cannot exceed the mean-only fit’s squared error; therefore the in-sample coefficient of determination lies between zero and one. This guarantee does not extend to arbitrary predictions on held-out data or arbitrary nonlinear models. Squared Pearson correlation also lies between zero and one when defined, but it is a different quantity and is undefined for constant dummy predictions. It is not substituted for predictive R² in this study.
+
 For near-zero numerical values, scientific notation preserves the sign and exponent. For R², the tables show ordinary decimals to prevent exponent confusion. Values are rounded only for display; selection uses full precision.
 
-See also the [R² metric documentation](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html).
+See also the [R² metric documentation for the installed scikit-learn release](https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html).
 """
         body += "\n## Learning curve\n"
         body += "\n![Learning curve](figures/learning_curve.png)\n"
@@ -606,7 +676,7 @@ python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command also prints the additional report comparisons calculated from the saved results. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -628,7 +698,7 @@ The regeneration command also prints the additional report comparisons calculate
 
 [8] V. Arzamasov, K. Böhm, and P. Jochem, "Towards Concise Models of Grid Stability," 2018. [Online]. Available: <https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf>
 
-[9] Scikit-learn Developers, "r2_score." [Online]. Available: <https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html>
+[9] Scikit-learn Developers, "r2_score," scikit-learn 1.8 documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html>
 
 ## AI use
 ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, interpretation of results, and post-presentation clarification of metric definitions and reporting. I executed the experiments on my own computer and checked the saved results using the verification script. I am responsible for understanding and defending the numerical and machine learning methods.

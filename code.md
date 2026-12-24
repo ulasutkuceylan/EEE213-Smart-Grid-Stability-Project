@@ -23,7 +23,7 @@ python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command also prints the additional report comparisons calculated from the saved results. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
 
@@ -45,7 +45,7 @@ The regeneration command also prints the additional report comparisons calculate
 
 [8] V. Arzamasov, K. Böhm, and P. Jochem, "Towards Concise Models of Grid Stability," 2018. [Online]. Available: <https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf>
 
-[9] Scikit-learn Developers, "r2_score." [Online]. Available: <https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html>
+[9] Scikit-learn Developers, "r2_score," scikit-learn 1.8 documentation. [Online]. Available: <https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html>
 
 ## Software versions
 

@@ -46,7 +46,14 @@ The original CSV is retained under its attribution licence; all preprocessing oc
 | Near-boundary threshold (s⁻¹) | 0.01 |
 | Random seed (dimensionless) | 42 |
 | Cross-validation folds (count) | 5 |
-| Dataset SHA-256 checksum | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
+| Recorded experiment CSV SHA-256 (raw file bytes) | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
+
+The CSV in Git uses LF line endings, while the original Windows execution used CRLF line endings. The raw checksum recorded by an experiment can depend on its checkout environment. The two canonical byte-level checksums differ only by line endings, and the recorded checksum must match one of them before recomputing the baseline.
+
+| Quantity | Value |
+|---|---:|
+| Canonical LF SHA-256 | 02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255 |
+| Canonical CRLF SHA-256 | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
 
 ## Exploratory statistics
 
@@ -121,6 +128,8 @@ KRR and MLP scale both input features and the target within each fit; prediction
 
 This is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
+**Important: Which definition of R² is used?** All three trained models have test R² between zero and one. The mean-only dummy is not a fourth competing ML method. Its test R² is slightly negative (approximately zero), because the held-out test mean differs from the training mean. With nonconstant evaluation targets, the general scikit-learn regression score has an upper bound of one but no finite lower bound. The detailed [independent dummy R² check](#mean-baseline) confirms the value from the original CSV. It is not an accuracy percentage.
+
 ## Understanding the metrics
 
 Let y denote an actual target value, ŷ its predicted value, n the count of evaluated samples, and ȳ the mean of the actual values in that evaluation set.
@@ -136,9 +145,11 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 | False-stable count | Actual unstable (y > 0), predicted non-positive (ŷ ≤ 0) | An unsafe sign error; assess together with both class recalls. |
 | Baseline improvement (%) | 100 × (1 − model test MAE / dummy test MAE) | Relative reduction in MAE, not percent accuracy. |
 
+**When is the range 0–1 guaranteed?** For ordinary least squares with an intercept, evaluated on the same nonconstant training data used for fitting, the residual squared error cannot exceed the mean-only fit’s squared error; therefore the in-sample coefficient of determination lies between zero and one. This guarantee does not extend to arbitrary predictions on held-out data or arbitrary nonlinear models. Squared Pearson correlation also lies between zero and one when defined, but it is a different quantity and is undefined for constant dummy predictions. It is not substituted for predictive R² in this study.
+
 For near-zero numerical values, scientific notation preserves the sign and exponent. For R², the tables show ordinary decimals to prevent exponent confusion. Values are rounded only for display; selection uses full precision.
 
-See also the [R² metric documentation](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html).
+See also the [R² metric documentation for the installed scikit-learn release](https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html).
 
 ## Held-out and validation comparison
 
@@ -173,7 +184,22 @@ Bold entries mark the best observed value among trained models for metrics with 
 | CV mean MAE (s⁻¹) | 0.0312247088 |
 | CV MAE standard deviation (s⁻¹) | 0.000378947893 |
 
-**Why is dummy R² negative?** The value is **−0.0000389243** (−3.89242604 × 10⁻⁵), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It must not be rounded to zero or replaced by a positive number.
+**Why is dummy test R² negative?** The value is **−0.0000389243** (−3.89242604 × 10⁻⁵), dimensionless. It is close to zero, not a missing value or a negative accuracy percentage. The dummy predicts the mean of the training targets, while R² uses the mean of the evaluated test targets in its denominator. For a constant prediction c, SSE = SST + n(c − test mean)²; therefore R² is slightly negative whenever these means differ. It is reported without clipping or changing the metric.
+
+### Independent numerical check of R²
+The following values are recomputed directly from the repository CSV using the original split and the mean-only dummy. No complex model is retrained and no test data is used for fitting.
+
+| Quantity | Value |
+|---|---:|
+| Training mean (s⁻¹) | 0.0156843555055 |
+| Test mean (s⁻¹) | 0.0159170779919 |
+| Test SSE (s⁻²) | 2.78293605695 |
+| Test SST (s⁻²) | 2.78282773744 |
+| SSE/SST (dimensionless) | 1.0000389243 |
+| Dummy **training** R² (dimensionless) | 0 |
+| Dummy **test** R² (dimensionless) | −0.0000389243 |
+
+Because the training and test means differ, test SSE exceeds test SST. The dummy has zero R² on training data and a slightly negative R² on the held-out test data. Both are mathematically valid. Run `python run.py --site-only` to print this check, or `python verify_outputs.py --check-site` to check the generated pages.
 
 Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.
 
