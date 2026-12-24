@@ -46,14 +46,15 @@ The original CSV is retained under its attribution licence; all preprocessing oc
 | Near-boundary threshold (s⁻¹) | 0.01 |
 | Random seed (dimensionless) | 42 |
 | Cross-validation folds (count) | 5 |
-| Recorded experiment CSV SHA-256 (raw file bytes) | 02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255 |
 
-The CSV in Git uses LF line endings, while the original Windows execution used CRLF line endings. The raw checksum recorded by an experiment can depend on its checkout environment. The two canonical byte-level checksums differ only by line endings, and the recorded checksum must match one of them before recomputing the baseline.
+<div class="explain-grid">
+  <div><strong>Completeness</strong><p>0 missing cells. No missing-value imputation was needed.</p></div>
+  <div><strong>Uniqueness</strong><p>0 duplicate rows; 0 repeated feature rows removed. All retained observations are used in the split.</p></div>
+  <div><strong>Data integrity</strong><p>Verified against the recorded experiment dataset. The same observations are used for the baseline and all model comparisons.</p></div>
+</div>
 
-| Quantity | Value |
-|---|---:|
-| Canonical LF SHA-256 | 02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255 |
-| Canonical CRLF SHA-256 | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
+**Why this matters:** These checks establish data completeness, uniqueness and consistency before comparing models. They do not prove that the simulated data represent real electrical grids. [Technical integrity check and file fingerprints](code.html#dataset-integrity-verification) are available for reproduction.
+
 
 **Split balance (recomputed from the included CSV):**
 

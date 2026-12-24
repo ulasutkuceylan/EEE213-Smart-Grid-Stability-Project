@@ -825,9 +825,17 @@ KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a 
 '''
     if m:
         audit=report_summary(r)['dummy_R2_independent_audit']
-        body+='## Dataset audit\n'+kv(m['data'])+'\n'
-        body+='The CSV in Git uses LF line endings, while the original Windows execution used CRLF line endings. The raw checksum recorded by an experiment can depend on its checkout environment. The two canonical byte-level checksums differ only by line endings, and the recorded checksum must match one of them before recomputing the baseline.\n\n'
-        body+=kv({'Canonical LF SHA-256':audit['dataset_LF_SHA256'], 'Canonical CRLF SHA-256':audit['dataset_CRLF_SHA256']})
+        body+='## Dataset audit\n'+kv({k:v for k,v in m['data'].items() if k!='sha256'})+'\n'
+        data=m['data']
+        body+=f"""<div class="explain-grid">
+  <div><strong>Completeness</strong><p>{fmt(data['missing_cells_count'])} missing cells. No missing-value imputation was needed.</p></div>
+  <div><strong>Uniqueness</strong><p>{fmt(data['duplicate_rows_count'])} duplicate rows; {fmt(data['removed_feature_duplicates_count'])} repeated feature rows removed. All retained observations are used in the split.</p></div>
+  <div><strong>Data integrity</strong><p>Verified against the recorded experiment dataset. The same observations are used for the baseline and all model comparisons.</p></div>
+</div>
+
+**Why this matters:** These checks establish data completeness, uniqueness and consistency before comparing models. They do not prove that the simulated data represent real electrical grids. [Technical integrity check and file fingerprints](code.html#dataset-integrity-verification) are available for reproduction.
+
+"""
         body+='\n**Split balance (recomputed from the included CSV):**\n\n'
         body+='| Split | Non-positive stab (count) | Positive stab (count) |\n|---|---:|---:|\n'
         body+=f"| Training | {fmt(audit['train_stable_count'])} | {fmt(audit['train_unstable_count'])} |\n| Test | {fmt(audit['test_stable_count'])} | {fmt(audit['test_unstable_count'])} |\n"
@@ -1085,6 +1093,24 @@ The recorded walkthrough predates the instructor-requested expansion from the or
 - [Reproducibility](code.html#evidence-map): dataset source, outputs, run commands, references and AI disclosure.
 
 The updated written walkthrough is not a replacement for a newly recorded video. The linked video remains the earlier version.''')
+    integrity_section = ''
+    if m:
+        integrity_section = f"""## Dataset integrity verification
+
+The verification script checks the CSV against the fingerprint recorded by the experiment. Windows and Git may store line endings differently (CRLF versus LF); normalization accounts for this without modifying numerical observations. A mismatch outside these canonical fingerprints stops the baseline audit.
+
+<details>
+<summary>Show technical SHA-256 fingerprints</summary>
+<pre><code>Recorded experiment:
+{m['data']['sha256']}
+Canonical LF:
+{audit['dataset_LF_SHA256']}
+Canonical CRLF:
+{audit['dataset_CRLF_SHA256']}
+</code></pre>
+</details>
+
+"""
     page('code.md','Code, sources and reproducibility', '''## Reproduce
 Choose the command sequence according to your purpose. The repository already contains the experiment outputs.
 
@@ -1111,7 +1137,7 @@ The regeneration command prints the worked numerical values, model count, CV and
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json) · [Verification script](verify_outputs.py)
 
-## Evidence map
+''' + integrity_section + '''## Evidence map
 
 | Website claim or visual | Reproducible source |
 |---|---|

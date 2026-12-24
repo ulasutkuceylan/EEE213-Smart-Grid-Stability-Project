@@ -33,6 +33,21 @@ The regeneration command prints the worked numerical values, model count, CV and
 
 [Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json) · [Verification script](verify_outputs.py)
 
+## Dataset integrity verification
+
+The verification script checks the CSV against the fingerprint recorded by the experiment. Windows and Git may store line endings differently (CRLF versus LF); normalization accounts for this without modifying numerical observations. A mismatch outside these canonical fingerprints stops the baseline audit.
+
+<details>
+<summary>Show technical SHA-256 fingerprints</summary>
+<pre><code>Recorded experiment:
+02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255
+Canonical LF:
+02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255
+Canonical CRLF:
+7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83
+</code></pre>
+</details>
+
 ## Evidence map
 
 | Website claim or visual | Reproducible source |
