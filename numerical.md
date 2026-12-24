@@ -7,7 +7,7 @@ title: "Nonlinear AC power flow"
 
 [Home](index.html) · [Numerical](numerical.html) · [Model](model.html) · [Presentation](presentation.html) · [Code](code.html)
 
-<div class="jump-links"><strong>On this page</strong><a href="#problem-and-equations">Problem and equations</a><a href="#solver-comparison">Solver comparison</a><a href="#newtonraphson">Newton–Raphson</a><a href="#broyden">Broyden</a><a href="#independent-verification">Independent verification</a><a href="#iteration-history">Iteration history</a></div>
+<div class="jump-links"><strong>On this page</strong><a href="#problem-and-equations">Problem and equations</a><a href="#solver-comparison">Solver comparison</a><a href="#newtonraphson">Newton–Raphson</a><a href="#broyden">Broyden</a><a href="#independent-verification">Independent verification</a><a href="#worked-first-iteration-and-power-check">Worked first iteration</a><a href="#iteration-history">Iteration history</a></div>
 
 ## Problem and equations
 A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
@@ -96,10 +96,44 @@ Recover V = √u and δ = atan2(XP, u − XQ), then substitute them into the ori
 
 ![Residual convergence](figures/convergence.png)
 
-*Figure: Newton-Raphson reduces the residual faster than Broyden in this experiment. Both methods satisfy the convergence tolerance.*
+*Figure: Each point is the maximum absolute mismatch from the iteration table. The dashed line is the stopping tolerance; both curves cross it, Newton first. The labels show the count of actual state updates.*
 
 
 Newton uses fewer iterations in this particular experiment; Broyden updates its Jacobian approximation rather than recomputing it. Convergence does not prove dynamic stability. Both methods are local solvers and the initial guess matters.
+
+## Worked first iteration and power check
+Both algorithms start from the same exact Jacobian; therefore they take the same initial correction. The values below are recomputed, not illustrative estimates. In the Jacobian, columns correspond to angle (p.u./rad) and voltage (p.u./p.u.).
+
+| Quantity | Value |
+|---|---:|
+| Initial F1 (p.u.) | 0.8 |
+| Initial F2 (p.u.) | 0.3 |
+| Initial J, row F1 | 2.5, 0 |
+| Initial J, row F2 | 0, 2.5 |
+| First angle correction (rad) | −0.32 |
+| First voltage correction (p.u.) | −0.12 |
+| Updated angle (rad) | −0.32 |
+| Updated voltage (p.u.) | 0.88 |
+| Residual after first update (p.u.) | 0.14768208 |
+
+After this shared update, Newton recomputes the analytical Jacobian and Broyden uses its rank-one update. That explains why their later residuals differ. Near a regular solution Newton can converge quadratically; Broyden can converge superlinearly under appropriate assumptions. Iteration count alone is not a wall-clock benchmark.
+
+### Independent Brent bracket and substitution
+The scalar polynomial is evaluated at both bracket endpoints before the root is recovered. These values verify the high-voltage branch bracket and the final power balance.
+
+| Quantity | Value |
+|---|---:|
+| Brent lower u (p.u.²) | 0.38 |
+| Brent upper u (p.u.²) | 2 |
+| Polynomial at lower endpoint (dimensionless) | −0.0276 |
+| Polynomial at upper endpoint (dimensionless) | 2.5968 |
+| Brent solution u = V² (p.u.²) | 0.546132477 |
+| Recovered P (p.u.) | −0.8 |
+| Recovered Q (p.u.) | −0.3 |
+| Voltage drop from source (p.u.) | 0.260992235 |
+| Voltage drop relative to source (%) | 26.0992235 |
+
+The computed P and Q match the specified injections in the input table. The voltage drop is a steady-state consequence of this assumed operating point, not a classification of grid stability.
 
 ## Finite-difference Jacobian check
 The analytical Jacobian is verified using centered finite differences: J[:,j] = (F(x+h*e_j)-F(x-h*e_j))/(2*h).

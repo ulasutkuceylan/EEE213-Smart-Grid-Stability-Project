@@ -55,6 +55,15 @@ The CSV in Git uses LF line endings, while the original Windows execution used C
 | Canonical LF SHA-256 | 02bcd212dc31b6d1b9acbf8d7f7e722a50da917ae204ba34d9dbd3d824d2e255 |
 | Canonical CRLF SHA-256 | 7afc3154fed9cd65258b3403b60381fe6b0d832bf817a1ea4866395d05a84a83 |
 
+**Split balance (recomputed from the included CSV):**
+
+| Split | Non-positive stab (count) | Positive stab (count) |
+|---|---:|---:|
+| Training | 2,896 | 5,104 |
+| Test | 724 | 1,276 |
+
+The target sign is used only to stratify the random split and evaluate sign-based diagnostics; stabf is excluded from the features.
+
 ## Exploratory statistics
 
 | Variable | Unit | Min | Max | Mean | Pearson r (dimensionless) |
@@ -93,7 +102,7 @@ KRR, MLP and GPR scale both input features and the target within each fit; predi
 | Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
 | Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
 
-KRR and GPR have related kernel-matrix prediction equations but different modeling interpretations: the former solves a regularized regression objective, while the latter defines a prior and posterior distribution. The shared algebra is intentional, and their kernels and hyperparameters differ. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
+KRR and GPR have related kernel-matrix prediction equations but different modeling interpretations: the former solves a regularized regression objective, while the latter defines a prior and posterior distribution. The shared algebra is intentional, and their kernels and hyperparameters differ. The KRR RBF kernel is exp(−γ‖x−x′‖²); increasing γ narrows the similarity neighborhood. The Matérn kernel uses a characteristic length scale to describe covariance decay and a smoothness parameter to define its shape. Extra Trees predicts the arithmetic mean of independently randomized trees, whereas HGB adds trees sequentially to correct remaining loss gradients. MLP learns weighted nonlinear transformations with ReLU and a linear output; its layer sizes and regularization are selected in training CV. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 ## EDA decisions and validation protocol
 
@@ -163,7 +172,29 @@ KRR and GPR have related kernel-matrix prediction equations but different modeli
 | Gaussian Process Regression | Matérn length scale (standardized-input units; dimensionless) | 2; 5 |
 | Gaussian Process Regression | Gaussian Process diagonal noise variance α (standardized-target units squared; dimensionless) | 0.001; 0.03 |
 
-Additional fixed settings for the new methods (not tuned on the test set):
+Fixed settings for all methods (not tuned on the test set):
+
+**Kernel Ridge Regression**
+
+| Quantity | Value |
+|---|---:|
+| kernel | RBF |
+
+**Extra Trees Regression**
+
+| Quantity | Value |
+|---|---:|
+| Trees (count) | 200 |
+
+**Multilayer Perceptron**
+
+| Quantity | Value |
+|---|---:|
+| activation | ReLU |
+| optimizer | Adam |
+| Maximum training iterations (count) | 600 |
+| Early stopping enabled | Yes |
+| Early-stopping patience (count) | 25 |
 
 **Histogram Gradient Boosting**
 
@@ -182,6 +213,7 @@ Additional fixed settings for the new methods (not tuned on the test set):
 | Internal kernel optimizer | None (grid-selected) |
 
 ## Unified model comparison
+The table is the central evidence for model choice. Every method uses the same training and test split; the mean-only dummy has no optimized hyperparameters. The chart immediately below uses the same stored MAE and R²_OS values.
 
 | Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs training-mean dummy ↑ (dimensionless) |
 |---|---:|---:|---:|---:|---:|
@@ -191,6 +223,22 @@ Additional fixed settings for the new methods (not tuned on the test set):
 | Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648987842 |
 | Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585528254 |
 | **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961514113 |
+
+![mae](figures/mae.png)
+
+*Figure: Both panels use the same held-out comparison table, including the dummy. The left panel shows MAE; Gaussian Process Regression has the lowest observed error. The right panel shows benchmark-relative test R²_OS; the dummy is exactly zero, all five regressors lie in the unit interval, and higher is better. Teal identifies Gaussian Process Regression, selected using training CV only.*
+
+
+**Selected settings (from the same training-only search):**
+
+| Model | Best settings |
+|---|---|
+| Dummy mean | Training-target mean; no tuning |
+| Kernel Ridge Regression | Regularization α (dimensionless) = 0.1; RBF kernel γ (dimensionless) = 0.1 |
+| Extra Trees Regression | Maximum feature fraction (dimensionless) = 1; Minimum leaf samples (count) = 1 |
+| Multilayer Perceptron | Regularization α (dimensionless) = 0.0001; Hidden-layer neurons (counts) = 128, 64 |
+| Histogram Gradient Boosting | Boosting learning rate (dimensionless) = 0.1; Maximum leaf nodes per tree (count) = 31 |
+| Gaussian Process Regression | Matérn length scale (standardized-input units; dimensionless) = 5; Gaussian Process diagonal noise variance α (standardized-target units squared; dimensionless) = 0.03 |
 
 This is the primary comparison table: every row uses the same split and CV folds. Down arrows mean lower is better; up arrows mean higher is better. Bold CV mean MAE identifies the chosen model. Exact unrounded results remain in [results.json](results.json).
 
@@ -206,7 +254,7 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 |---|---|---|
 | MAE (s⁻¹) | Σ abs(ŷ − y) / n | Average size of absolute prediction errors; lower is better. Primary selection metric. |
 | RMSE (s⁻¹) | √(Σ(ŷ − y)² / n) | Penalizes larger errors more strongly; lower is better. |
-| R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
+| Standard test R² (dimensionless) | 1 − SSE/SST, where SSE = Σ(ŷ − y)² and SST = Σ(y − ȳ)² | Relative squared-error fit; higher is better. A perfect prediction gives 1; 0 matches the evaluation-set mean reference in squared error; a larger SSE than SST gives a negative value. Not classification accuracy. |
 | Test R²_OS (dimensionless) | 1 − model test SSE / dummy test SSE (equivalently 1 − model test MSE / dummy test MSE) | Held-out squared-error reduction relative to the fitted training-mean dummy. Dummy = 0; perfect prediction = 1; a worse model could score below zero. Also called MSE skill. |
 | CV mean MAE / SD (s⁻¹) | Mean and population standard deviation of the fold MAEs | Mean is the selection metric; SD indicates variability across folds. |
 | Near-boundary MAE (s⁻¹) | MAE restricted to actual targets whose absolute value is within the stated threshold | Small errors near the stability boundary matter because they may reverse the predicted sign. |
@@ -219,6 +267,22 @@ Let y denote an actual target value, ŷ its predicted value, n the count of eval
 For near-zero numerical values, scientific notation preserves the sign and exponent. For R², the tables show ordinary decimals to prevent exponent confusion. Values are rounded only for display; selection uses full precision.
 
 See also the [R² metric documentation for the installed scikit-learn release](https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.r2_score.html).
+
+### Worked score calculation: selected model
+
+These quantities are generated from the same saved RMSE values and the independently recomputed test baseline; the primary score and standard score use different denominators.
+
+| Quantity | Value |
+|---|---:|
+| Test observations (count) | 2,000 |
+| Selected model test RMSE (s⁻¹) | 0.00731791509 |
+| Selected model test SSE (s⁻²) | 0.107103763 |
+| Dummy test SSE (s⁻²) | 2.78293606 |
+| Test-mean SST (s⁻²) | 2.78282774 |
+| Test R²_OS vs training-mean dummy (dimensionless) | 0.961514113 |
+| Standard test R² (dimensionless) | 0.961512615 |
+
+SSE = count × RMSE². The training-mean benchmark is a feasible prediction using training labels alone; the test-mean reference only defines the conventional score. Both scores are independently computed and explicitly named. The standard dummy result is retained in the raw outputs, not relabelled as zero.
 
 ## Held-out and validation comparison
 
@@ -295,14 +359,9 @@ Selected by training-only CV: **Gaussian Process Regression**. Lowest observed t
 
 The primary ranking is by CV MAE, not R², balanced accuracy, or a visual impression from the figures. The diagnosis of why methods differ is a plausible interpretation of the model structures, not an ablation proof.
 
-![mae](figures/mae.png)
-
-*Figure: Gaussian Process Regression has the smallest observed held-out MAE; teal identifies Gaussian Process Regression, selected using training CV only.*
-
-
 ![predictions](figures/predictions.png)
 
-*Figure: Predictions from all five methods are compared with the ideal diagonal. Multilayer Perceptron has the lowest test RMSE.*
+*Figure: Horizontal axis: actual stab; vertical axis: predicted stab, both in s⁻¹. Each point is a held-out prediction. The diagonal means exact prediction; departures show error. Multilayer Perceptron has the lowest test RMSE, not necessarily the lowest MAE.*
 
 
 ## Learning curve
@@ -328,7 +387,7 @@ First-to-last validation MAE: 0.00651062971 to 0.00479131082 s⁻¹; gap: 0.0033
 
 ![residuals](figures/residuals.png)
 
-*Figure: The five error distributions use common bins; Multilayer Perceptron has the lowest test RMSE.*
+*Figure: Horizontal axis: predicted minus actual stab (s⁻¹); vertical axis: test observations per bin (count). All models use the same bins; Multilayer Perceptron has the lowest test RMSE, which reflects large errors more strongly than MAE.*
 
 
 

@@ -16,16 +16,30 @@ python run.py
 python verify_outputs.py
 ```
 
-To regenerate the site from existing saved results without retraining or modifying the plots:
+To regenerate the site from existing saved results without retraining the models (the two summary figures are regenerated from recorded numerical results; other plots remain from the full experiment):
 
 ```bash
 python run.py --site-only
 python verify_outputs.py --check-site
 ```
 
-The regeneration command prints the model count, CV and test ranking, the benchmark-relative test R²_OS scores (also called MSE skill), additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
+The regeneration command prints the worked numerical values, model count, CV and test ranking, the benchmark-relative test R²_OS scores (also called MSE skill), additional report comparisons and independently recalculates the dummy training/test means, SSE, SST and R² from the included dataset. It does not retrain the complex models. The CSV is required; LF and CRLF line endings are normalized for the integrity check. The site check regenerates the pages in a temporary folder and compares them with the committed Markdown files. For a full reproduction test, run `python verify_outputs.py --reproduce` in a fresh clone with the required package versions. A saved-result check alone is not a fresh-clone reproduction test.
 
-[Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json)
+[Python source](run.py) · [Recorded console](console_output.txt) · [Results JSON](results.json) · [Verification script](verify_outputs.py)
+
+## Evidence map
+
+| Website claim or visual | Reproducible source |
+|---|---|
+| Numerical equations, first correction and Brent bracket | numerical() and numerical_evidence() in run.py; numerical inputs and worked_evidence in results.json |
+| Numerical residual history and convergence plot | numerical.residual_history_pu and iteration_table in results.json; plot_summary_figures() |
+| Dataset, split and EDA | ml() and dummy_r2_audit(); machine_learning.data and eda |
+| Selected hyperparameters and CV error | model_specs() and GridSearchCV in ml(); machine_learning.models |
+| Main MAE and R²_OS table and comparison figure | enrich_results() and plot_summary_figures(); per-model MAE_s^-1 and test_R2_OS_dimensionless |
+| Conventional R², residual and sign metrics | ml(), mse_skill_score(), dummy_r2_audit(); machine_learning.models and baseline_reference_only |
+| Learning curve, residual diagnostics and importance | ml(); learning_curve_diagnostics, residual_diagnostics and permutation_importance_s^-1 |
+
+The primary test R²_OS is derived from each model's same-split RMSE and the fitted dummy RMSE. Every value in the summary tables is generated from the experiment or the independent audit; no displayed R² is clipped. The verification script checks the saved numerical residuals, both score definitions, model rankings, diagnostic identities, and regenerated pages.
 
 ## References
 
@@ -79,4 +93,4 @@ The table above records the actual runtime versions of the expanded experiment. 
 | threadpoolctl | 3.6.0 |
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition and regenerated the comparison table without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, and checked consistency without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
