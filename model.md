@@ -171,7 +171,7 @@ KRR, MLP and GPR scale both input features and the target within each fit; predi
 | Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
 | Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
 
-KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
+KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. GPR is used here for its posterior mean only; predictive uncertainty was not validated. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 ## Selected hyperparameters
 
@@ -271,16 +271,18 @@ Fixed settings for all methods (not tuned on the test set):
 | Internal kernel optimizer | None (grid-selected) |
 
 ## Unified model comparison
-The table is the central evidence for model choice. Every method uses the same training and test split; the mean-only dummy has no optimized hyperparameters. The chart immediately below uses the same stored MAE and R²_OS values.
+The table is the central evidence for model choice. Every predictor uses the same split and folds; the dummy has no tuned hyperparameters. Standard test R² and benchmark-relative R²_OS are deliberately separate columns. The chart below visualizes test MAE and R²_OS.
 
-| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs training-mean dummy ↑ (dimensionless) |
-|---|---:|---:|---:|---:|---:|
-| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | 0 |
-| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.960419713 |
-| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186890102 |
-| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648987842 |
-| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585528254 |
-| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961514113 |
+| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Standard test R² ↑ (dimensionless) | Test R²_OS ↑ (dimensionless) |
+|---|---:|---:|---:|---:|---:|---:|
+| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | −0.0000389243 | 0 |
+| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.9604181723 | 0.960419713 |
+| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186858453 | 0.9186890102 |
+| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648974179 | 0.9648987842 |
+| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585512121 | 0.9585528254 |
+| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961512615 | 0.961514113 |
+
+<div class="callout"><strong>Which model is best?</strong><p>Gaussian Process Regression is selected by the lowest mean CV MAE (0.00479131082 s⁻¹) and the lowest observed test MAE belongs to Gaussian Process Regression (0.00467094222 s⁻¹). Multilayer Perceptron has the smallest test RMSE (0.00698872088 s⁻¹) and highest standard test R² (0.9648974179). Different metrics weight errors differently. Choose by training CV, not by the test ranking.</p></div>
 
 ![mae](figures/mae.png)
 
@@ -302,7 +304,7 @@ This is the primary comparison table: every row uses the same split and CV folds
 
 **Test R²_OS (benchmark-relative out-of-sample R²):** The unified table uses the test squared error of the training-mean dummy as a common denominator. This answers how much each model improves on a feasible reference predictor. The dummy is exactly zero by definition, and all five fitted models achieve scores between zero and one in this experiment. The score is not universally bounded below: a worse model could score below zero. It is mathematically the MSE skill score, and is distinct from the standard scikit-learn test R². See [13] in the [references](code.html#references) for the model-comparison definition.
 
-**Standard test R²:** For completeness, conventional test-mean R² values for the five trained methods are shown in the [held-out and validation comparison](#held-out-and-validation-comparison); their values are also between zero and one. The dummy's unmodified conventional value is available in [results.json](results.json) (it is slightly negative, as explained in the [baseline audit](#mean-baseline)). The two metrics are not interchangeable, and neither is a classification accuracy.
+**Standard test R²:** The standard score uses the test-target mean in its denominator; it is distinct from R²_OS. All trained regressors have positive standard test R² in this experiment. The mean dummy's slightly negative standard result is shown without clipping, rounding to zero, or substituting the test mean as its prediction. It reflects the different training and test means, not a calculation error or random-guess benchmark. See the [baseline audit](#mean-baseline). Neither R² is a classification accuracy.
 
 ## Understanding the metrics
 

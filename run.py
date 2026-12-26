@@ -564,6 +564,17 @@ def page(name,title,body,experiment=None):
         })
 
     if name == 'index.md':
+        body = """## Project purpose
+
+Electrical-grid studies must answer both operating-point and stability questions. This project uses numerical computation and supervised machine learning to investigate them separately.
+
+<div class="explain-grid">
+<div><strong>Numerical question</strong><p>What voltage and phase angle satisfy specified active and reactive power in a lossless AC network? Compare nonlinear solvers using equal inputs and a common residual tolerance.</p></div>
+<div><strong>Prediction question</strong><p>Can reaction delays, normalized power and control coefficients predict the continuous simulated stability margin? Compare regression models using training-only cross-validation and the same held-out observations.</p></div>
+<div><strong>Engineering interpretation</strong><p>Calculate a valid operating point, quantify prediction error, and assess sign mistakes near the stability boundary. Neither study alone establishes the security of a real grid.</p></div>
+</div>
+
+""" + body
         body=body.replace('- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)', '''<div class="project-grid">
 <a class="project-card" href="numerical.html"><strong>Numerical study</strong><span>AC power flow, solver convergence and independent verification.</span></a>
 <a class="project-card" href="model.html"><strong>Dataset and model comparison</strong><span>Five regression models, their errors and diagnostic evidence.</span></a>
@@ -593,7 +604,7 @@ def page(name,title,body,experiment=None):
 
 def site(r):
     n=r['numerical']; m=r.get('machine_learning'); a=n['solvers']['Newton–Raphson']; b=n['solvers']['Broyden']
-    ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The expanded study compares Kernel Ridge, Extra Trees, Multilayer Perceptron, Histogram Gradient Boosting and Gaussian Process regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). The same test observations and training-mean dummy define benchmark-relative R²_OS; all reported main-table scores are between zero and one in this experiment. Simulated data cannot establish real-world reliability."
+    ml_abstract='Machine learning results are pending. Run the complete experiment before submission.' if not m else f"The expanded study compares Kernel Ridge, Extra Trees, Multilayer Perceptron, Histogram Gradient Boosting and Gaussian Process regressors on the UCI electrical grid stability data. Training-only cross-validation selects {m['selected_by_CV_MAE']}; the lowest observed held-out MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). The comparison reports both standard test R² and the benchmark-relative R²_OS against a training-mean dummy. Model selection uses CV MAE, not either R² definition. Simulated data cannot establish real-world reliability."
     page('index.md','Smart Grid Stability Prediction and Nonlinear Numerical Analysis',f"## Numerical abstract\nA lossless AC power-flow operating point is calculated from specified active and reactive power injections using Newton–Raphson and Broyden, with an independent Brent check. This study is separate from the data-driven dynamic stability analysis. Newton obtains a receiving-end voltage of {fmt(a['voltage_pu'])} p.u. and phase angle {fmt(a['angle_rad'])} rad.\n\n## Machine learning abstract\n{ml_abstract}\n\n## How the two studies are connected\nBoth studies concern computational analysis of electrical grids. The numerical study calculates a steady-state operating point from physical equations. The machine-learning study estimates a simulated dynamic-stability indicator from features. They answer different questions: the numerical voltage is not an input to the regressors, and numerical convergence is not evidence of dynamic stability.\n\n**How to read this project:**\n\n- [Numerical study](numerical.html): start with the physical equations and inputs, follow the worked first update, and compare the convergence and verification evidence.\n- [Model study](model.html): start with the dataset and exploratory statistics, follow the training and cross-validation protocol, and compare the held-out results.\n- [Reproducibility](code.html): trace the results to Python, the included dataset, tables and figures.\n\n## Project pages\n- [Numerical study](numerical.html)\n- [Dataset and model comparison](model.html)\n- [Presentation](presentation.html)\n- [Code and reproducibility](code.html)")
     solver_comparison = '\n## Solver comparison\n\n| Result | Newton–Raphson | Broyden |\n|---|---:|---:|\n'
     for key in ('voltage_pu','angle_deg','iterations_count','residual_pu','voltage_check_abs_pu'):
@@ -601,6 +612,12 @@ def site(r):
     solver_comparison += '\nBoth methods satisfy the same residual tolerance and agree with Brent’s independent result. Newton requires fewer iterations and reaches a smaller final residual in this experiment. Execution time was not measured, so this does not establish faster wall-clock performance.\n'
     page('numerical.md','Nonlinear AC power flow',"""## Problem and equations
 A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
+
+<div class="explain-grid">
+<div><strong>Source bus</strong><p>Its voltage magnitude and reference angle are specified.</p></div>
+<div><strong>Transmission line</strong><p>Its reactance couples active and reactive power to the voltage state.</p></div>
+<div><strong>Receiving bus</strong><p>The power injections are specified; voltage and angle must be solved simultaneously.</p></div>
+</div>
 
 ### Variables and sign convention
 
@@ -820,7 +837,7 @@ KRR, MLP and GPR scale both input features and the target within each fit; predi
 | Histogram Gradient Boosting | F_new(x) = F_old(x) + η h(x) | Sequential error correction; tree complexity and shrinkage matter |
 | Gaussian Process | k(x,X)(K + αI)⁻¹y in standardized coordinates | Probabilistic covariance model with Matérn kernel; dense training and kernel assumptions |
 
-KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
+KRR and GPR intentionally share related kernel-matrix algebra, but KRR solves a regularized regression objective while GPR defines a prior and posterior distribution. GPR is used here for its posterior mean only; predictive uncertainty was not validated. HGB is a supervised tree-ensemble model, not an additional standalone gradient-descent numerical experiment.
 
 '''
     if m:
@@ -972,8 +989,8 @@ The instructor requested an expanded comparison after the original presentation.
 
 
         body += "\n## Unified model comparison\n"
-        body += "The table is the central evidence for model choice. Every method uses the same training and test split; the mean-only dummy has no optimized hyperparameters. The chart immediately below uses the same stored MAE and R²_OS values.\n\n"
-        body += "| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs training-mean dummy ↑ (dimensionless) |\n|---|---:|---:|---:|---:|---:|\n"
+        body += "The table is the central evidence for model choice. Every predictor uses the same split and folds; the dummy has no tuned hyperparameters. Standard test R² and benchmark-relative R²_OS are deliberately separate columns. The chart below visualizes test MAE and R²_OS.\n\n"
+        body += "| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Standard test R² ↑ (dimensionless) | Test R²_OS ↑ (dimensionless) |\n|---|---:|---:|---:|---:|---:|---:|\n"
 
         all_models = {"Dummy mean": m["baseline_reference_only"], **m["models"]}
 
@@ -984,10 +1001,14 @@ The instructor requested an expanded comparison after the original presentation.
                 fmt(values["CV_MAE_std_s^-1"]),
                 ('**'+fmt(values["MAE_s^-1"])+'**' if name==m['lowest_test_MAE'] else fmt(values["MAE_s^-1"])),
                 fmt(values["RMSE_s^-1"]),
+                metric_fmt('R2_dimensionless',values['R2_dimensionless']),
                 metric_fmt('test_R2_OS_dimensionless',values['test_R2_OS_dimensionless'])
             ]) + " |\n"
 
-        body+='\n![mae](figures/mae.png)\n'
+        best_rmse=min(m['models'],key=lambda k:m['models'][k]['RMSE_s^-1'])
+        best_cv=m['selected_by_CV_MAE']
+        body += f"\n<div class=\"callout\"><strong>Which model is best?</strong><p>{best_cv} is selected by the lowest mean CV MAE ({fmt(m['models'][best_cv]['CV_MAE_s^-1'])} s⁻¹) and the lowest observed test MAE belongs to {m['lowest_test_MAE']} ({fmt(m['models'][m['lowest_test_MAE']]['MAE_s^-1'])} s⁻¹). {best_rmse} has the smallest test RMSE ({fmt(m['models'][best_rmse]['RMSE_s^-1'])} s⁻¹) and highest standard test R² ({metric_fmt('R2_dimensionless',m['models'][best_rmse]['R2_dimensionless'])}). Different metrics weight errors differently. Choose by training CV, not by the test ranking.</p></div>\n"
+        body+='\n![mae](figures/mae.png)\n' 
         body += "\n**Selected settings (from the same training-only search):**\n\n| Model | Best settings |\n|---|---|\n| Dummy mean | Training-target mean; no tuning |\n"
         for name,v in m['models'].items():
             params={k.split('__')[-1]:x for k,x in v['best_parameters'].items()}
@@ -997,7 +1018,7 @@ The instructor requested an expanded comparison after the original presentation.
 
 **Test R²_OS (benchmark-relative out-of-sample R²):** The unified table uses the test squared error of the training-mean dummy as a common denominator. This answers how much each model improves on a feasible reference predictor. The dummy is exactly zero by definition, and all five fitted models achieve scores between zero and one in this experiment. The score is not universally bounded below: a worse model could score below zero. It is mathematically the MSE skill score, and is distinct from the standard scikit-learn test R². See [13] in the [references](code.html#references) for the model-comparison definition.
 
-**Standard test R²:** For completeness, conventional test-mean R² values for the five trained methods are shown in the [held-out and validation comparison](#held-out-and-validation-comparison); their values are also between zero and one. The dummy's unmodified conventional value is available in [results.json](results.json) (it is slightly negative, as explained in the [baseline audit](#mean-baseline)). The two metrics are not interchangeable, and neither is a classification accuracy.
+**Standard test R²:** The standard score uses the test-target mean in its denominator; it is distinct from R²_OS. All trained regressors have positive standard test R² in this experiment. The mean dummy's slightly negative standard result is shown without clipping, rounding to zero, or substituting the test mean as its prediction. It reflects the different training and test means, not a calculation error or random-guess benchmark. See the [baseline audit](#mean-baseline). Neither R² is a classification accuracy.
 
 ## Understanding the metrics
 
@@ -1180,7 +1201,7 @@ The primary test R²_OS is derived from each model's same-split RMSE and the fit
 [13] S. Hawinkel, W. Waegeman, and S. Maere, "Out-of-Sample R²: Estimation and Inference," The American Statistician, vol. 78, no. 1, pp. 15–25, 2024. doi: 10.1080/00031305.2023.2216252.
 
 ## AI use
-ChatGPT assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, improved the report layout and explained the EDA and worked equations. The readability revision regenerated the pages from saved results without changing predictions or the test split. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
+ChatGPT (December 2026) assisted with project planning, mathematical explanations, Python implementation, website preparation, and interpretation. The original experiments were executed on my computer and checked using the verification script. After instructor feedback, ChatGPT helped select two additional model families, implemented their fixed CV grids, executed the expanded comparison in its Python environment, regenerated the tables and plots, and checked consistency. ChatGPT also clarified the benchmark-relative out-of-sample R² definition, linked the report tables and figures to the saved numerical results, improved the report layout and explained the EDA and worked equations. The readability revision regenerated the pages from saved results without changing predictions or the test split. Further review clarified the research questions, put both test R² definitions in the main table, and strengthened the saved-output verification. I am responsible for reviewing the results, reproducing them in my own environment, and explaining the methods during the defence.
 '''+ '\n## Software versions\n'+kv(r['software'])+'\nThe table above records the actual runtime versions of the expanded experiment. The earlier Windows experiment used a different Python interpreter version; the [repository README](README.md) explains both environments. The [requirements file](requirements.txt) also pins plotting and thread-pool packages. Required dependency versions are listed below (configuration, not independent runtime measurements).\n\n'+kv(report_summary(r).get('required_package_versions', {})))
 
     # Kramdown requires clear block boundaries, particularly around tables.

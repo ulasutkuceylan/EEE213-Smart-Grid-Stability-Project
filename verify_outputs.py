@@ -40,8 +40,30 @@ for row in n['iteration_table']:
 for checks in n['finite_difference_check']['checks'].values():
     assert max(checks.values())<1e-6
 print('Numerical residual, first-iteration, Brent and Jacobian evidence checks passed.')
+# Independently rerun the numerical solvers rather than merely reading saved results.
+rerun=run.numerical()
+for name,row in n['solvers'].items():
+    actual=rerun['solvers'][name]
+    assert actual['iterations_count']==row['iterations_count'],name
+    assert actual['residual_pu']<=n['inputs']['tolerance_pu'],name
+    for key in ('voltage_pu','angle_rad'):
+        assert math.isclose(actual[key],row[key],rel_tol=1e-9,abs_tol=1e-10),(name,key)
+print('Independent numerical rerun passed: both solvers reproduce the saved operating point.')
+# Audit raw observations, redundancy and exclusions before recomputing EDA.
+raw=run.load()
+d=m['data']
+assert raw.shape==(d['raw_rows_count'],d['raw_columns_count'])
+assert int(raw.isna().sum().sum())==d['missing_cells_count']
+assert int(raw.duplicated().sum())==d['duplicate_rows_count']
+assert 'stab' not in d['features'] and 'stabf' not in d['features'] and 'p1' not in d['features']
+assert len(d['features'])==d['feature_count']==len(set(d['features']))
+import numpy as np
+assert np.allclose(raw[['p1','p2','p3','p4']].sum(axis=1),0,atol=1e-10)
+assert ((raw['stab']>0)==(raw['stabf']=='unstable')).all()
+eda_frame=raw.drop_duplicates(subset=d['features'])
+assert len(raw)-len(eda_frame)==d['removed_feature_duplicates_count']
+print('Raw dataset audit passed: dimensions, missing cells, duplicates, power balance and target leakage checks.')
 # Recompute descriptive EDA independently from the same retained observations.
-eda_frame=run.load().drop_duplicates(subset=m['data']['features'])
 assert len(eda_frame)==m['data']['train_count']+m['data']['test_count']
 for col,row in m['eda'].items():
     series=eda_frame[col]

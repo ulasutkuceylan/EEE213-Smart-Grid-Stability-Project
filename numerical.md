@@ -12,6 +12,12 @@ title: "Nonlinear AC power flow"
 ## Problem and equations
 A source bus with voltage E∠0 supplies a constant-power receiving bus V∠δ through a lossless line of reactance X. **Question:** Find V and δ that satisfy the specified active and reactive power injections. This is a steady-state power-flow calculation, separate from the machine-learning dataset's dynamic stability simulations.
 
+<div class="explain-grid">
+<div><strong>Source bus</strong><p>Its voltage magnitude and reference angle are specified.</p></div>
+<div><strong>Transmission line</strong><p>Its reactance couples active and reactive power to the voltage state.</p></div>
+<div><strong>Receiving bus</strong><p>The power injections are specified; voltage and angle must be solved simultaneously.</p></div>
+</div>
+
 ### Variables and sign convention
 
 | Symbol | Meaning | Unit |

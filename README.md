@@ -27,6 +27,6 @@ Exact Kernel Ridge and Gaussian Process use dense kernel matrices and may be mem
 
 Run `python run.py --site-only` to regenerate the Markdown pages and the convergence and MAE/R²_OS comparison figures from recorded numerical results, and print the benchmark-relative test R²_OS values (dummy = 0) and the independent conventional dummy R² audit without retraining from scratch. GitHub Pages builds from `main`, repository root; the public page addresses are unchanged. The original presentation video is retained and explicitly labelled as predating the five-model extension.
 
-The unified table uses the actual training-mean dummy as its squared-error benchmark. Standard scikit-learn test R² remains available for the five fitted models and in the raw outputs for all predictors. No metrics, split, or predictions have been altered.
+The unified table reports conventional scikit-learn test R² alongside benchmark-relative test R²_OS using the training-mean dummy. Both are shown without clipping; the dummy has R²_OS = 0 by definition, but its conventional test R² is slightly negative. No metrics, split, or predictions have been altered.
 
 The results JSON includes the exact benchmark-relative test R²_OS for every predictor, the conventional scikit-learn R² separately, and worked numerical evidence. The original input CSV, fixed training/test split and trained-model metrics are retained. The evidence map in code.md identifies the code path for each table and figure.
