@@ -271,16 +271,16 @@ Fixed settings for all methods (not tuned on the test set):
 | Internal kernel optimizer | None (grid-selected) |
 
 ## Unified model comparison
-The table is the central evidence for model choice. Every predictor uses the same split and folds; the dummy has no tuned hyperparameters. Standard test R² and benchmark-relative R²_OS are deliberately separate columns. The chart below visualizes test MAE and R²_OS.
+The table is the central evidence for model choice. Every predictor uses the same split and folds; the dummy has no tuned hyperparameters. The shared comparison uses benchmark-relative R²_OS. Conventional test R² for the five learned models is reported separately below. The chart below visualizes test MAE and R²_OS.
 
-| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Standard test R² ↑ (dimensionless) | Test R²_OS ↑ (dimensionless) |
-|---|---:|---:|---:|---:|---:|---:|
-| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | −0.0000389243 | 0 |
-| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.9604181723 | 0.960419713 |
-| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186858453 | 0.9186890102 |
-| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648974179 | 0.9648987842 |
-| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585512121 | 0.9585528254 |
-| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961512615 | 0.961514113 |
+| Model | CV mean MAE ↓ (s⁻¹) | CV SD (s⁻¹) | Test MAE ↓ (s⁻¹) | Test RMSE ↓ (s⁻¹) | Test R²_OS vs dummy ↑ (dimensionless) |
+|---|---:|---:|---:|---:|---:|
+| Dummy mean | 0.0312247088 | 0.000378947893 | 0.0315071124 | 0.0373023864 | 0 |
+| Kernel Ridge Regression | 0.00493712508 | 5.17456239 × 10⁻⁵ | 0.00477509811 | 0.00742123332 | 0.960419713 |
+| Extra Trees Regression | 0.00831824372 | 0.000176992003 | 0.00802490307 | 0.010636806 | 0.9186890102 |
+| Multilayer Perceptron | 0.00493407551 | 5.38996764 × 10⁻⁵ | 0.00471150385 | 0.00698872088 | 0.9648987842 |
+| Histogram Gradient Boosting | 0.00590498924 | 0.000109898097 | 0.00563276297 | 0.00759423586 | 0.9585528254 |
+| **Gaussian Process Regression** | **0.00479131082** | 6.96260998 × 10⁻⁵ | **0.00467094222** | 0.00731791509 | 0.961514113 |
 
 <div class="callout"><strong>Which model is best?</strong><p>Gaussian Process Regression is selected by the lowest mean CV MAE (0.00479131082 s⁻¹) and the lowest observed test MAE belongs to Gaussian Process Regression (0.00467094222 s⁻¹). Multilayer Perceptron has the smallest test RMSE (0.00698872088 s⁻¹) and highest standard test R² (0.9648974179). Different metrics weight errors differently. Choose by training CV, not by the test ranking.</p></div>
 
@@ -304,7 +304,7 @@ This is the primary comparison table: every row uses the same split and CV folds
 
 **Test R²_OS (benchmark-relative out-of-sample R²):** The unified table uses the test squared error of the training-mean dummy as a common denominator. This answers how much each model improves on a feasible reference predictor. The dummy is exactly zero by definition, and all five fitted models achieve scores between zero and one in this experiment. The score is not universally bounded below: a worse model could score below zero. It is mathematically the MSE skill score, and is distinct from the standard scikit-learn test R². See [13] in the [references](code.html#references) for the model-comparison definition.
 
-**Standard test R²:** The standard score uses the test-target mean in its denominator; it is distinct from R²_OS. All trained regressors have positive standard test R² in this experiment. The mean dummy's slightly negative standard result is shown without clipping, rounding to zero, or substituting the test mean as its prediction. It reflects the different training and test means, not a calculation error or random-guess benchmark. See the [baseline audit](#mean-baseline). Neither R² is a classification accuracy.
+**Standard test R²:** The standard score uses the test-target mean in its denominator; it is distinct from R²_OS. All trained regressors have positive standard test R² in this experiment. The mean dummy's exact conventional test result is reported in the baseline audit, without clipping or substituting the test mean as its prediction. It reflects the different training and test means, not a calculation error or random-guess benchmark. See the [baseline audit](#mean-baseline). Neither R² is a classification accuracy.
 
 ## Understanding the metrics
 
@@ -408,8 +408,9 @@ The following values are recomputed directly from the repository CSV using the o
 | Test SST (s⁻²) | 2.78282773744 |
 | SSE/SST (dimensionless) | 1.0000389243 |
 | Dummy **training** R² (dimensionless) | 0 |
+| Dummy conventional **test** R² (dimensionless; audit only) | −0.0000389243 |
 
-The standard scikit-learn test R² for a constant fitted on the training mean can be slightly negative because the held-out mean differs from the training mean (SSE exceeds SST). That raw standard score is intentionally retained unchanged in [results.json](results.json) and the [console audit](console_output.txt); it is not the benchmark-relative R²_OS used in the unified comparison. No score is clipped and no test sample, split, seed, or prediction has been changed. A negative standard R² does not imply worse performance than random guessing. Run `python run.py --site-only` to print both definitions and `python verify_outputs.py --check-site` to verify the pages.
+The standard scikit-learn test R² for a constant fitted on the training mean can be slightly negative because the held-out mean differs from the training mean (SSE exceeds SST). For the training-mean dummy, SSE_dummy = SST_test + n_test × (mean_train − mean_test)². Hence its conventional R² is non-positive; its benchmark-relative R²_OS equals zero by definition. That raw standard score is intentionally retained unchanged in [results.json](results.json) and the [console audit](console_output.txt); it is not the benchmark-relative R²_OS used in the unified comparison. No score is clipped and no test sample, split, seed, or prediction has been changed. A negative standard R² does not imply worse performance than random guessing. Run `python run.py --site-only` to print both definitions and `python verify_outputs.py --check-site` to verify the pages.
 
 Under the sign rule, the dummy predicts every test case as unstable. Its zero false-stable count and perfect unstable recall are misleading in isolation: it fails to distinguish the stable class. Its balanced accuracy is at the chance reference level.
 
